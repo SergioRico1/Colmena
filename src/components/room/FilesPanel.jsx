@@ -284,7 +284,7 @@ export function FileView({ missionId, path, onDirty, version = 0 }) {
               </>
             )
               : file.text != null ? (
-                page && view === "preview" ? <PagePreview html={file.text} title={path} />
+                page && view === "preview" ? <PagePreview html={file.text} title={path} missionId={missionId} path={path} />
                   : type === "markdown" && view === "preview" ? <div style={{ padding: "4px 2px" }}><Markdown text={file.text} size={15} /></div>
                   : type === "csv" && view === "preview" ? <div style={{ overflowX: "auto" }}><CsvTable text={file.text} /></div>
                     : <pre style={{ margin: 0, padding: "12px 14px", background: "var(--c-card)", border: "1px solid var(--c-line)", borderRadius: "var(--r-md)", font: "400 var(--t-meta)/1.6 'Geist Mono', monospace", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{file.text}</pre>
