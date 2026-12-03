@@ -599,6 +599,9 @@ export function automationView(r, reference = Date.now(), tz = null) {
     lastMerged: r.lastMerged || 0,
     // Stopped by a brake of self-started work (scheduler.mjs): "loop" | "never"; switching it on resumes it.
     stoppedBy: r.stoppedBy ?? null,
+    // Made from a routine template (routine-templates.mjs): where its result goes and what it reads on its own.
+    output: r.output || null, template: r.template ? { id: r.template.id, app: r.template.app } : null,
+    readGrant: r.readGrant ? { apps: r.readGrant.apps || [], drafts: !!r.readGrant.drafts } : null,
   };
 }
 

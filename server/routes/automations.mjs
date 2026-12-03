@@ -7,7 +7,7 @@ import { HttpError, notFound, short, automationCreate, automationPatch, check, p
 import { coordinatorName } from "../bot-looks.mjs";
 
 /** Automations: rules, their runs and drafting one from a sentence. */
-export function registerAutomationRoutes(app, { enabledBot, store, scheduler, ask, parseJson, mustGet }) {
+export function registerAutomationRoutes(app, { enabledBot, store, scheduler, ask, parseJson, mustGet, templateExtras = null }) {
   // ------------------------------------------------------ automations
   const ruleBot = (botId) => {
     if (botId !== "atlas") enabledBot(botId);
@@ -27,18 +27,28 @@ export function registerAutomationRoutes(app, { enabledBot, store, scheduler, as
     const before = previous ? Date.parse(previous) : NaN;
     return new Date(Number.isFinite(before) && before >= t ? before + 1 : t).toISOString();
   };
-  const createAutomation = (data) => {
+  // `extra`: what the server itself adds to a routine made from a template (its read grant).
+  const createAutomation = (data, extra = {}) => {
     ruleBot(data.botId);
     const trigger = normalizeTrigger(data.trigger);
     const delivery = ruleDelivery(data.delivery);
     const created = now();
-    const rule = { id: id(), name: data.name, botId: data.botId, prompt: data.prompt, enabled: data.enabled ?? true, trigger, notify: data.notify || "resultado", needs: data.needs || defaultNeeds(trigger), delivery, createdAt: created, editedAt: created, anchorAt: created, queue: [] };
+    const rule = { id: id(), name: data.name, botId: data.botId, prompt: data.prompt, enabled: data.enabled ?? true, trigger, notify: data.notify || "resultado", needs: data.needs || defaultNeeds(trigger), delivery, createdAt: created, editedAt: created, anchorAt: created, queue: [],
+      ...(data.output ? { output: data.output } : {}), ...(extra.template ? { template: extra.template, readGrant: extra.readGrant } : {}) };
     rule.nextRun = scheduler.next(rule);
     if (trigger.type === "vez" && !rule.nextRun) throw Error("Esa fecha ya ha pasado. Elige una fecha futura.");
     rule.state = rule.enabled ? "scheduled" : "paused";
     return store.put("automations", rule);
   };
-  app.post("/api/automations", (req, res) => res.status(201).json(automationView(createAutomation(check(automationCreate, req.body)))));
+  app.post("/api/automations", async (req, res) => {
+    const { template, ...data } = check(automationCreate, req.body);
+    // «Ajustar» on a template: what it may read comes from the template, checked against the app.
+    const extra = template ? await templateExtras?.(template) : null;
+    if (template && !extra) throw new HttpError(422, "Esa idea ya no está disponible.");
+    const rule = createAutomation(data, extra || {});
+    if (extra?.after) extra.after(rule);
+    res.status(201).json(automationView(rule));
+  });
   app.post("/api/automations/describe", async (req, res) => {
     const { text } = check(z.object({ text: z.string().trim().min(5).max(2000) }).strict(), req.body);
     const bots = store.list("bots").filter((b) => b.enabled).map((b) => ({ id: b.id, name: b.name, role: b.role }));

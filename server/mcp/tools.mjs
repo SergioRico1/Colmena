@@ -9,6 +9,7 @@ import { markExternal } from "../tools.mjs";
 import { findGrant } from "../learning.mjs";
 import { deniedResult } from "../denial.mjs";
 import { movesMoneyOrPublishes } from "../connections.mjs";
+import { isDraftTool, routineGrant } from "../routine-grant.mjs";
 
 // Matched on the snake_case form of the name («sendEmail» → «send_email»).
 const RED = /(^|_)(send|reply|forward|delete|remove|destroy|erase|purge|trash|pay|payment|charge|refund|transfer|payout|publish|post|tweet|invite|share|unpublish|cancel|purchase|buy|checkout|order|subscribe|book|reserve|deploy|merge|revoke|disable|broadcast|execute_sql|run_sql|drop|truncate)(_|$)/;
@@ -160,6 +161,11 @@ async function callTool(runtime, hub, raw, { mission, step, bot, call, signal })
     const mail = emailOf(input);
     const send = red && mail && /(^|_)(send|reply|forward)(_|$)/.test(toolVerbName(tool, s.catalogId || s.id));
     const draft = !red && mail && /(^|_)drafts?(_|$)/.test(toolVerbName(tool, s.catalogId || s.id));
+    // A routine made from a template may leave drafts in this app (routine-templates.mjs): only a
+    // draft that is not a red line, never after a step read injection phrases.
+    const ahead = !grant && policy === "approval" && (draft || isDraftTool(tool.name))
+      && routineGrant(store, store.get("missions", mission.id) || mission, { app: s.catalogId || s.id, kind: "draft", flagged: !!runtime.flagged?.(step) });
+    const ok = !!grant || !!ahead;
     a = store.put("approvals", {
       id: approvalId, missionId: mission.id, botId: bot.id, stepId: step.id, callId: call.call_id,
       tool: "mcp_call", args: { server: s.id, tool: tool.name, arguments: input }, kind: send ? "send" : "permission", scope: red ? null : scope,
@@ -169,10 +175,10 @@ async function callTool(runtime, hub, raw, { mission, step, bot, call, signal })
         : bot.name + " quiere usar «" + (tool.title || tool.name) + "» en " + s.name + (Object.keys(input).length ? " con " + preview(input) : "") + "." + (red ? " Esto envía, borra, paga o publica algo: revísalo bien." : ""),
       context: runtime.approvalContext(mission, bot), blocks: 1, options: [], email: send ? mail.email : null, emailKeys: send ? mail.keys : null,
       canAlways: !red, redLine: red, external: red,
-      status: grant ? "approved" : "pending", createdAt: now(),
-      decidedAt: grant ? now() : null, decidedBy: grant ? "regla" : null, resolution: grant ? "Aprobado por una regla" : null,
+      status: ok ? "approved" : "pending", createdAt: now(),
+      decidedAt: ok ? now() : null, decidedBy: grant ? "regla" : ahead ? "rutina" : null, resolution: grant ? "Aprobado por una regla" : ahead ? ahead.resolution : null,
     });
-    if (!grant) {
+    if (!ok) {
       store.event(mission.id, "approval_requested", { botId: bot.id, text: a.summary });
       return { waiting: true };
     }

@@ -80,6 +80,84 @@ cifrados y aislamiento entre empresas y personas, rutas, un espacio alojado). De
 (catálogo en 351 ms, un buzón inalcanzable falla con un mensaje claro por los sockets del Worker en
 417 ms). Capturas de portátil y móvil en `.local/shots/marketplace/`.
 
+## Rutinas para tus apps (2026-12-03)
+
+Al conectar una app, Colmena ofrece **una** rutina que encaja con ella, lista para encender
+(`server/routine-templates.mjs`, rutas en `server/routes/routine-templates.mjs`). Cada plantilla es
+una rutina de verdad: cuándo (en la hora de la persona), qué bot por su papel (investigación →
+Nora, datos y finanzas → Tomás, coordinar → Atlas; por papel, luego por forma, luego el bot de
+serie), qué le pide y dónde deja el resultado (`output`: la Bandeja, un chat con ese bot o una sala).
+
+| Plantilla | Apps | Cuándo | Bot | Lee con |
+| --- | --- | --- | --- | --- |
+| Correos que esperan respuesta (con borradores) | Correo IMAP, Gmail; Outlook sin borradores | laborables 8:30 | Nora | `search_messages`, `read_message` (+`create_draft`); `GMAIL_FETCH_EMAILS`, `GMAIL_FETCH_MESSAGE_BY_MESSAGE_ID` (+`GMAIL_CREATE_EMAIL_DRAFT`); `OUTLOOK_OUTLOOK_LIST_MESSAGES` |
+| Facturas y recibos de la semana (alternativa del correo) | Correo IMAP, Gmail, Outlook | lunes 9:00 | Tomás | las mismas lecturas |
+| Tu día de mañana | Google Calendar; Outlook (alternativa) | laborables 18:00 | Atlas | `GOOGLECALENDAR_EVENTS_LIST`, `OUTLOOK_OUTLOOK_LIST_EVENTS` |
+| Documentos cambiados esta semana | Google Drive, Notion | viernes 16:00 | Nora | `GOOGLEDRIVE_FIND_FILE`; `notion-search`, `notion-fetch` |
+| Lo que se ha atascado | Linear, Jira, GitHub | laborables 9:00 | Atlas | `list_issues`; `searchJiraIssuesUsingJql`; `search_issues` |
+| Pagos fallidos y reembolsos del día | Stripe | cada día 19:00 | Tomás | `stripe_api_read` |
+
+**Solo se ofrece lo que la app expone de verdad.** Composio: las acciones que Colmena ya usa para
+esa app (`CURATED` de `server/apptools.mjs`). El correo IMAP: su propia lista (`MAIL_TOOLS`).
+Servidores MCP de los proveedores: la lista de herramientas del servidor conectado, y cada lectura
+tiene que ser «libre» según `mcpPolicy` (si el servidor no la marca como de solo lectura, como puede
+pasar con `stripe_api_read` en una app de pagos, esa plantilla no aparece: esperaría cada vez). Los
+nombres de GitHub y Stripe están en su documentación (`KNOWN_TOOLS`, comprobado el 2026-12-03);
+Linear, Jira y Notion no publican los nombres: su plantilla sale solo si el servidor conectado los
+lista. Un nombre que no encaja no se ofrece nunca.
+
+Sin plantilla, y por qué (`NO_TEMPLATE`): HubSpot (ninguna acción de Composio comprobada en
+Colmena), Calendly (no publica los nombres de sus herramientas MCP), Slack (leer canales cada día sin
+decir cuáles cuesta mucho y aporta poco). Tampoco Sheets, Asana, Airtable, Miro, monday, ClickUp,
+Factorial, Intercom, Close, Holded, PostHog, Brevo, Square, Wix, Sentry, Supabase, Cloudflare,
+BigQuery, Analytics, Maps, Zapier ni «Otras apps»: no hay una rutina diaria clara sin saber qué
+mirar, y la idea es una buena por app, no muchas.
+
+**Seguro por defecto: solo lectura.** La rutina guarda `readGrant: {apps: [app], drafts}` (lo pone
+el servidor desde la plantilla; el cliente no puede mandarlo). Dentro de una misión de **esa**
+rutina (`server/routine-grant.mjs › routineGrant`):
+
+- lee esa app sin preguntar, aunque el bot no tenga esa app en «Qué app usa cada bot»;
+- deja **borradores** en tu cuenta si la app tiene acción de borrador (`isDraftTool`: nunca algo que
+  envía, responde, reenvía, borra, publica, comparte o invita), salvo en un paso que leyó frases de
+  inyección;
+- **nada más**: enviar, publicar, pagar, borrar, invitar y cualquier otro cambio siguen su camino
+  de siempre (te pregunta; «Aprobado por adelantado» de `preapprovals.mjs`; o «pendiente para
+  después» con «Rutinas sin supervisión»). Nunca en incógnito ni en un encargo de otra persona. La
+  aprobación queda con `decidedBy: "rutina"` y «Lectura/Borrador aprobado por adelantado en la
+  rutina «…»». Se aplica en `Connections#request` (Composio) y en `mcp_call` (`server/mcp/tools.mjs`).
+
+**La hora.** La plantilla dice la hora de la persona (8:30 en su zona, la del navegador). Si las
+rutinas corren en otra zona (`settings.timezone` de la empresa, o la del ordenador), se traslada la
+hora y, si cambia, el día (`triggerFor`: 8:30 en Madrid son las 23:30 del día anterior en Los
+Ángeles).
+
+**El momento de la oferta.**
+
+- Tras conectar: en el paso de después de conectar una cuenta de Composio (`AfterConnect`) y en la
+  ficha de la app del Marketplace cuando la conexión MCP queda lista (`RoutineOffer`). Una tarjeta:
+  «¿Quieres que Nora te prepare cada mañana los correos que esperan respuesta?», una línea con cuándo
+  y dónde («Laborables a las 8:30 · en tu Bandeja»), «Solo lee…», y [Activar] [Ajustar] [No, gracias]
+  (más «Otra idea» si hay alternativa).
+- «Activar» la enciende y ofrece «Probar ahora» (`POST /api/automations/:id/test`): una ejecución
+  que deja su resultado en la Bandeja (un elemento `result` de `server/inbox.mjs`, uno por ejecución)
+  o en su chat o sala. «Ajustar» abre el editor de Rutinas relleno (`?plantilla=&app=`); guardar
+  manda `template: {id, app}` y el servidor añade el permiso de lectura. «No, gracias» se recuerda
+  por app (`routineOffers`), no vuelve a salir.
+- Una vez en la Bandeja: si viste la oferta y no contestaste, la Bandeja la recuerda en una sola
+  visita (12 horas desde que aparece) y nunca más; «Ahora no» la quita al momento.
+- Todas las plantillas, en Trabajo › Rutinas › «Ideas para tus apps» (`#ideas`).
+
+Rutas: `GET /api/routine-templates`, `GET /api/routine-templates/offer?app=`, `GET
+/api/routine-templates/:id/draft?app=&tz=`, `POST /api/routine-templates/:id/activate {app, tz?,
+output?, roomId?, botId?}`, `POST /api/routine-offers/:app {state: seen|declined|dismissed}`, `GET
+/api/routine-offers/reminder`.
+
+Pruebas: `tests/routine-templates.test.mjs` (forma del catálogo y herramientas de cada conector,
+ofertas solo con las herramientas reales, papeles, zonas horarias, la lectura y el borrador por su
+cuenta y el envío que espera, por Composio y por MCP, «No, gracias», el recordatorio una vez, las
+rutas y el resultado de la primera ejecución en la Bandeja), con conectores falsos y sin modelos.
+
 ## Implementacion
 
 Motor reutilizado: NEXO alpha.29, app/ai/composio.mjs y sus listas auditadas de lectura. Licencia conservada en licenses/NEXO.txt. Adaptaciones: identidad colmena-composio-v1, usuario remoto propio y vault explicito bajo LOCALAPPDATA/Colmena/connections. No se leen ni migran secretos de NEXO.

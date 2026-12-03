@@ -6,6 +6,7 @@ import { ENGINES } from "../providers/catalog.mjs";
 import { attachmentInput } from "../files.mjs";
 import { triggerInput } from "../triggers.mjs";
 import { DELIVERY_MODES } from "../scheduler.mjs";
+import { OUTPUTS } from "../routine-templates.mjs";
 
 // What the route modules share (server/app.mjs and server/routes/*.mjs): the HTTP error, the
 // request schemas and small helpers.
@@ -80,8 +81,12 @@ const automationFields = z.object({
   notify: z.enum(["siempre", "resultado", "fallo"]), needs: z.array(z.object({ tool: z.enum(TOOL_KEYS), access }).strict()).max(10),
   // Where each run goes: a new conversation, always the same one, or a room you chose.
   delivery: z.object({ mode: z.enum(DELIVERY_MODES), missionId: short.nullable().optional() }).strict(),
+  // Where the result is left (server/routine-templates.mjs): the Bandeja, its chat, or a room.
+  output: z.enum(OUTPUTS),
 });
-const automationCreate = automationFields.partial({ enabled: true, notify: true, needs: true, delivery: true }).strict();
+// `template`: made from a routine template («Ajustar»); the server adds what it may read on its own.
+const automationCreate = automationFields.partial({ enabled: true, notify: true, needs: true, delivery: true, output: true })
+  .extend({ template: z.object({ id: short, app: short, tz: z.string().max(64).nullable().optional() }).strict().optional() }).strict();
 // `expectedEditedAt`: the editedAt the editor loaded (null for a rule never edited); a different
 // one means someone else changed the rule meanwhile, and the edit is refused instead of overwriting.
 const automationPatch = automationFields.extend({ expectedEditedAt: z.string().max(40).nullable() }).partial().strict();

@@ -31,8 +31,14 @@ import { missionHref, placeName } from "./mission-kind.mjs";
 export const INBOX_PAGE = 50;
 export const INBOX_MAX_PAGE = 200;
 export const FILTERS = Object.freeze(["todo", "necesita", "menciones", "hilos"]);
-const KINDS = { menciones: ["mention"], hilos: ["thread"], todo: ["mention", "thread"], necesita: [] };
+// «result»: what a routine left in the Bandeja (its `output: "bandeja"`, server/routine-templates.mjs).
+const KINDS = { menciones: ["mention"], hilos: ["thread"], todo: ["mention", "thread", "result"], necesita: [] };
 const clip = (s, n) => { const t = String(s ?? "").replace(/\s+/g, " ").trim(); return t.length > n ? t.slice(0, n - 1).trimEnd() + "…" : t; };
+// A routine's answer as the Bandeja shows it (plain text, line breaks kept): Markdown marks out.
+const plainResult = (text) => {
+  const t = String(text ?? "").replace(/\*\*|__|`/g, "").replace(/^#{1,6}\s+/gm, "").replace(/^\s*[-*]\s+/gm, "• ").replace(/\n{3,}/g, "\n\n").trim();
+  return t.length > 1200 ? t.slice(0, 1199).trimEnd() + "…" : t;
+};
 const first = (name) => String(name || "Alguien").trim().split(/\s+/)[0] || "Alguien";
 const bucket = (state, kind, unread = false) => `inbox:${state}:${kind}:${unread ? "u" : "r"}`;
 const roomIndex = (roomId) => "inbox:" + roomId;
@@ -83,6 +89,7 @@ export class Inbox {
   // ---------------------------------------------------------------- what arrives
   /** Your bot answered in the thread of a message of yours (bots answering in threads). */
   changed(change) {
+    if (change?.type === "record" && change.kind === "missions" && change.op === "update") return this.routineResult(change.data);
     if (change?.type !== "record" || change.kind !== "messages" || change.op !== "insert") return;
     const m = change.data;
     if (!m || m.role !== "assistant" || (m.kind || "message") !== "message" || !m.replyTo || m.part > 1 || m.stall || m.aside) return;
@@ -97,6 +104,20 @@ export class Inbox {
       from: { name: bot?.name || "Un bot", botId: m.botId || null }, text: m.text, where: title, href: this.roomHref(room),
       quote: clip(root.text, 120),
     });
+  }
+  /** A routine whose result goes to the Bandeja finished a run: one item per run, with its answer. */
+  routineResult(m) {
+    if (!m?.automationId || m.status !== "completed" || this.store.get("inbox", "result:" + m.id)) return;
+    const rule = this.store.get("automations", m.automationId);
+    if (rule?.output !== "bandeja") return;
+    const said = this.store.where("messages", "missionId", m.id).filter((x) => x.role === "assistant" && (x.kind || "message") === "message" && x.text).at(-1);
+    const bot = this.store.get("bots", said?.botId || rule.botId);
+    this.put({
+      id: "result:" + m.id, kind: "result", roomId: m.id, runId: m.id, at: m.completedAt || now(),
+      from: { name: bot?.name || "Un bot", botId: bot?.id || null }, title: rule.name || m.title || "Rutina",
+      text: plainResult(said?.text || "Ha terminado sin nada que contar."), where: "",
+      href: missionHref(m), test: /^Prueba · /.test(m.title || ""), count: 1,
+    }, true);
   }
   /** A message of another person arrived (server/peers/service.mjs › onMessage). */
   posted({ share, message, mine } = {}) {
@@ -181,20 +202,20 @@ export class Inbox {
   /** How many: {needs, mentions, threads, unread} (mentions and threads unread); `snoozed` put off. */
   counts(time = this.clock(), needs = null) {
     const n = (kind, read) => this.store.count("inbox", "shareId", bucket("open", kind, read));
-    const mentions = n("mention", true), threads = n("thread", true);
+    const mentions = n("mention", true), threads = n("thread", true), results = n("result", true);
     let snoozed = 0;
-    for (const kind of ["mention", "thread"]) snoozed += this.store.count("inbox", "shareId", bucket("snoozed", kind));
-    return { needs: needs ?? waitingItems(this.store, time).length, mentions, threads, unread: mentions + threads, snoozed };
+    for (const kind of ["mention", "thread", "result"]) snoozed += this.store.count("inbox", "shareId", bucket("snoozed", kind));
+    return { needs: needs ?? waitingItems(this.store, time).length, mentions, threads, results, unread: mentions + threads + results, snoozed };
   }
   /** The light counts for /api/state (the sidebar's one count; needs travel apart, in `waiting`). */
   stateCounts() {
     const n = (kind) => this.store.count("inbox", "shareId", bucket("open", kind, true));
-    const mentions = n("mention"), threads = n("thread");
-    return { mentions, threads, unread: mentions + threads };
+    const mentions = n("mention"), threads = n("thread"), results = n("result");
+    return { mentions, threads, results, unread: mentions + threads + results };
   }
   snoozedItems(time) {
     const rows = [];
-    for (const kind of ["mention", "thread"]) rows.push(...this.store.ordered("inbox", "shareId", bucket("snoozed", kind), { limit: INBOX_MAX_PAGE }));
+    for (const kind of ["mention", "thread", "result"]) rows.push(...this.store.ordered("inbox", "shareId", bucket("snoozed", kind), { limit: INBOX_MAX_PAGE }));
     const approvals = this.store.list("approvals").filter((a) => isSnoozed(a, time));
     const held = heldInInbox(this.store, time);
     const views = [
@@ -215,13 +236,14 @@ export class Inbox {
     return {
       key: r.id, type: r.kind, needs: false, unread: !!r.unread, at: r.at, title: this.titleOf({ ...r, from }), text: r.text || "", quote: r.quote || "",
       from, where: r.where || "", href: r.href || null, count: r.count || 1, roomId: r.roomId || null, root: r.shown || r.rootId || null,
-      messageId: r.messageId || null, ...(r.snoozedUntil ? { snoozedUntil: r.snoozedUntil } : {}), source: r.kind,
+      messageId: r.messageId || null, ...(r.kind === "result" ? { missionId: r.runId || null, test: !!r.test } : {}), ...(r.snoozedUntil ? { snoozedUntil: r.snoozedUntil } : {}), source: r.kind,
       canDone: true, canSnooze: true,
     };
   }
   titleOf(r) {
     const who = r.from?.owner ? `${r.from.name} (bot de ${first(r.from.owner)})` : r.from?.name || "Alguien";
     if (r.kind === "mention") return who + " te ha mencionado";
+    if (r.kind === "result") return (r.test ? "Prueba de «" : "«") + (r.title || "Una rutina") + "» está lista";
     return r.count > 1 ? `${r.count} respuestas nuevas en un hilo` : who + " ha respondido en un hilo";
   }
   /** One thing that waits, in words, with where it is answered. */
@@ -367,7 +389,7 @@ export class Inbox {
     const time = this.clock();
     let next = Infinity;
     try {
-      for (const kind of ["mention", "thread"]) {
+      for (const kind of ["mention", "thread", "result"]) {
         for (const r of this.store.ordered("inbox", "shareId", bucket("snoozed", kind))) {
           const until = Date.parse(r.snoozedUntil || "");
           if (Number.isNaN(until) || until <= time) this.store.put("inbox", { ...r, state: "open", unread: true, snoozedUntil: null, at: new Date(time).toISOString(), shareId: bucket("open", r.kind, true) });

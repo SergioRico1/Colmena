@@ -8,6 +8,7 @@ import { draftFields, threadParty } from './gmaildrafts.mjs';
 import { isFlagged } from './external-content.mjs';
 import { actionOfTool, appTargets, deferredResult, isUnattended, ownAppTarget, personAsked, personTurnText } from './redlines.mjs';
 import { takePreapproval } from './preapprovals.mjs';
+import { isDraftTool, routineGrant } from './routine-grant.mjs';
 
 // A send you asked for in so many words leaves on its own after this long (cancel in the chat).
 export const AUTO_SEND_MS = 10000;
@@ -131,6 +132,11 @@ export function classify(p) {
   const notifies = guests && !['none', 'false', false].includes(args.send_updates ?? args.sendUpdates ?? 'all');
   const redLine = RED_LINE_TOOL.test(tool) || movesMoneyOrPublishes(p) || notifies || (MESSAGE_TOOLKITS.has(String(p.toolkit || '').toLowerCase()) && /MESSAGE|CHAT/.test(tool));
   return {kind: 'write', redLine};
+}
+/** The action only looks: an audited read, or a name that reads and changes nothing. */
+export function onlyLooks(p, kind, redLine) {
+  const tool = String(p.tool || '').toUpperCase();
+  return kind === 'read' || (!redLine && /_(FETCH|LIST|GET|FIND|SEARCH|BATCH_GET|READ|QUERY)/.test(tool) && !/_(CREATE|UPDATE|INSERT|ADD|MOVE|DRAFT|SET|PATCH|WRITE|APPEND|CLEAR|RENAME|COPY|UPLOAD|DELETE|SEND)/.test(tool));
 }
 /** Kept for callers that only need the kind. */
 export const reviewKind = (p) => classify(p).kind;
@@ -256,6 +262,19 @@ export class Connections {
       const forOther = !!mission.peerErrand;
       if ((granted || runsWithoutAsking({kind, redLine}, access)) && !((flagged || forOther) && kind !== 'read'))
         return this.decide(id, {decision: 'approved', revision: ticket.revision, remember: false, auto: true});
+      // A routine made from a template reads its app (and leaves drafts there) on its own
+      // (routine-templates.mjs › routineGrant): never a red line, a send or another change.
+      if (!redLine && kind !== 'send') {
+        const looks = onlyLooks(p, kind, redLine);
+        const draft = !looks && isDraftTool(p.tool);
+        const grant = (looks || draft) && routineGrant(this.store, this.store.get('missions', mission.id) || mission,
+          {app: String(p.toolkit || '').toLowerCase(), kind: looks ? 'read' : 'draft', flagged});
+        if (grant) {
+          const result = await this.decide(id, {decision: 'approved', revision: ticket.revision, remember: false, auto: true, by: 'rutina'});
+          this.store.patch('approvals', id, {resolution: grant.resolution});
+          return result;
+        }
+      }
       // «Aprobado por adelantado» in this routine (preapprovals.mjs): it goes out at its time,
       // with you there or not. Before the deferred or ask path; never in a flagged step, a turn
       // for another person or incognito (eligibility says so).
@@ -323,8 +342,7 @@ export class Connections {
     const category = categoryOf(p);
     const access = category ? this.store.get('bots', step.botId)?.tools?.[category] : undefined;
     // Gmail and Calendar reads are vetted lists; elsewhere the action's own name must only look.
-    const tool = String(p.tool || '').toUpperCase();
-    const looks = kind === 'read' || (!redLine && /_(FETCH|LIST|GET|FIND|SEARCH|BATCH_GET|READ|QUERY)/.test(tool) && !/_(CREATE|UPDATE|INSERT|ADD|MOVE|DRAFT|SET|PATCH|WRITE|APPEND|CLEAR|RENAME|COPY|UPLOAD)/.test(tool));
+    const looks = onlyLooks(p, kind, redLine);
     if (!looks || access === 'none') {
       await this.call('discard', {proposal: p.proposal}).catch(() => {});
       throw Error(!looks ? 'apps_table solo puede leer: esa acción cambia algo.' : 'Este bot no puede leer esa app («Qué app usa cada bot»).');

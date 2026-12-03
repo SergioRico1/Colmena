@@ -250,11 +250,11 @@ test("the API: /api/inbox with its filters, done and snooze, and the one count i
   assert.equal((await call("GET", "/inbox?filter=hilos")).json.items.length, 0);
   assert.equal((await call("GET", "/inbox?filter=nada")).status, 400);
   const state = (await call("GET", "/state")).json;
-  assert.deepEqual(state.inbox, { mentions: 1, threads: 0, unread: 1 });
+  assert.deepEqual(state.inbox, { mentions: 1, threads: 0, results: 0, unread: 1 });
   assert.equal(state.waiting.length, 10);
   assert.equal((await call("POST", "/inbox/done", { key: "need:approval:a-perm" })).status, 409);
   assert.equal((await call("POST", "/inbox/done", { key: "mention:x1" })).status, 200);
-  assert.deepEqual((await call("GET", "/state")).json.inbox, { mentions: 0, threads: 0, unread: 0 });
+  assert.deepEqual((await call("GET", "/state")).json.inbox, { mentions: 0, threads: 0, results: 0, unread: 0 });
   assert.equal((await call("POST", "/inbox/done", { key: "mention:x1", done: false })).status, 200);
   assert.equal((await call("POST", "/inbox/snooze", { key: "need:errand:e-in", until: later(30) })).status, 200);
   assert.equal((await call("GET", "/state")).json.waiting.length, 9);
