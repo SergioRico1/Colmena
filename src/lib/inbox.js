@@ -42,7 +42,7 @@ export function moveIn(items, current, dir) {
 /** What a source is called on a row (the honey belongs to «te necesita» alone, never to the word). */
 export const SOURCE = {
   redline: "Línea roja", approval: "Permiso", question: "Pregunta", plan: "Plan", choice: "Propuestas", request: "Petición de otra persona",
-  delegated: "Te piden que decidas", failed: "Se ha parado", mention: "Mención", thread: "Hilo", other: "Te espera",
+  delegated: "Te piden que decidas", failed: "Se ha parado", mention: "Mención", thread: "Hilo", result: "Rutina", other: "Te espera",
 };
 
 /** One filter of the Bandeja, paged: {items, counts, more, loading, error, loadMore, reload, patchItem, drop}. */

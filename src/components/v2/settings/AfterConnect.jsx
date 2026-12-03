@@ -5,6 +5,7 @@ import { navigate } from "../../../lib/router.jsx";
 import { useStore } from "../../../lib/store.jsx";
 import { reversible } from "../../../lib/undoToast.js";
 import AppLogo from "../../settings/AppLogo.jsx";
+import RoutineOffer from "../../rutinas/RoutineOffer.jsx";
 import { ACCESS_LEVELS, KIND_OF, KIND_WORDS, suggestedAccess } from "./effects.js";
 import { RED_LINES } from "./redLines.js";
 import { BotMark, UNDO_MS, btn } from "./v3.jsx";
@@ -115,6 +116,9 @@ export default function AfterConnect({ account, app, error, busy, name, setName,
           </ul>
         ) : null}
       </section>
+
+      {/* One routine that fits this app, ready to switch on (server/routine-templates.mjs). */}
+      {account?.toolkit ? <RoutineOffer app={String(account.toolkit).toLowerCase()} quiet /> : null}
 
       <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", justifyContent: "flex-end" }}>
         <button type="button" disabled={busy} onClick={() => navigate("/ajustes/apps")} style={btn("ghost", 40)}>Ahora no</button>

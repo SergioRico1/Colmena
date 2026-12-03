@@ -5,6 +5,7 @@ import { navigate } from "../../../lib/router.jsx";
 import { useExpert } from "../../../lib/expert.js";
 import { isCloud } from "../../../lib/cloud.js";
 import AppLogo from "../../settings/AppLogo.jsx";
+import RoutineOffer from "../../rutinas/RoutineOffer.jsx";
 import { Alert, Chip, Confirm, Go, LINE, Term, btn, danger, field, h3, mono, srOnly } from "./v3.jsx";
 import { C } from "../../../lib/theme.js";
 
@@ -488,6 +489,8 @@ export function AppDetail({ id, market, c }) {
           {item.setup?.length && item.auth !== "composio" && !live ? <Steps steps={item.setup} /> : null}
           {item.notes ? <p style={{ margin: 0, ...quiet }}>{item.notes}</p> : null}
           {mine.length ? <ul role="list" style={{ margin: 0, padding: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: "8px" }}>{mine.map((s) => <ConnectionRow key={s.id} s={s} item={item} reload={reload} />)}</ul> : null}
+          {/* Just connected: one routine that fits this app, ready to switch on (RoutineOffer). */}
+          {live && item.auth !== "composio" ? <RoutineOffer key={"ro:" + mine.filter((x) => x.status === "connected").length} app={item.id} headingLevel={4} /> : null}
           {item.auth === "composio" && accounts.length ? <ul role="list" style={{ margin: 0, padding: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: "8px" }}>{accounts.map((acc) => <ComposioRow key={acc.id} account={acc} item={item} c={c} />)}</ul> : null}
           {/* Connected: one more account (mail, a key) behind a button; a sign-in app needs no second one. */}
           {live && !more && ["mail", "token"].includes(item.auth) ? <span><button type="button" onClick={() => setMore(true)} style={btn("outline", 34)}>{item.auth === "mail" ? "Conectar otro buzón" : "Conectar con otra clave"}</button></span> : null}

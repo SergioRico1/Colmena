@@ -3,7 +3,7 @@ import BotFace from "../components/BotFace.jsx";
 import Shell from "../components/v2/Shell.jsx";
 import { MenuButton } from "../components/Menu.js";
 import { PersonAvatar } from "../components/room/Author.jsx";
-import { AlarmClock, At, CalendarClock, Check, Checks, CircleAlert, Clock, ExternalLink, Hash, Inbox, MessagesSquare, Sun, X } from "../components/Icon.js";
+import { AlarmClock, At, CalendarClock, Check, Checks, CircleAlert, Clock, ExternalLink, Hash, Inbox, MessagesSquare, Repeat, Sun, X } from "../components/Icon.js";
 import { ApprovalNeed, ChoiceNeed, DelegatedNeed, ErrandNeed, WatchNeed } from "../components/v3/dia/Needs.jsx";
 import { FILTERS, SOURCE, inboxKey, markAllRead, markDone, markRead, moveIn, snoozeItem, useInbox } from "../lib/inbox.js";
 import { snoozeChoices, snoozeWhen } from "../lib/snooze.js";
@@ -14,6 +14,8 @@ import { time } from "../lib/format.js";
 import { C, line } from "../lib/theme.js";
 import { B, ONE, WAIT_COUNT } from "../lib/ui4.js";
 import PageHeader from "../components/PageHeader.jsx";
+import RoutineOffer from "../components/rutinas/RoutineOffer.jsx";
+import { get } from "../lib/api.js";
 
 // Bandeja (docs/SCREENS.md › Bandeja; server/inbox.mjs): everything that is for you in one list
 // — what needs you (honey: approvals, red lines, questions, plans, other people's requests,
@@ -48,6 +50,9 @@ export default function Bandeja({ query = {} }) {
   const inbox = useInbox(filter, { snoozed });
   const [current, setCurrent] = useState(query.item || null);
   const [error, setError] = useState(null);
+  // A routine offered after connecting an app and left unanswered: shown here once, never again.
+  const [offer, setOffer] = useState(null);
+  useEffect(() => { get("/routine-offers/reminder").then((d) => setOffer(d?.reminder || null)).catch(() => {}); }, []);
   // Below a laptop the item opens as a sheet over the list (styles/palette.css › .bj-detail).
   const [sheet, setSheet] = useState(false);
   const listRef = useRef(null);
@@ -165,6 +170,7 @@ export default function Bandeja({ query = {} }) {
             })}
           </div>
           {error ? <p role="alert" style={{ margin: "-4px 0 0", fontSize: "var(--t-meta)", color: C.error }}>{error}</p> : null}
+          {offer && filter === "todo" && !snoozed ? <RoutineOffer offer={offer} app={offer.app} place="bandeja" headingLevel={2} onGone={() => setOffer(null)} /> : null}
         </div>
           <div ref={listRef} className="bj-list" role="listbox" tabIndex={0} aria-label={snoozed ? "Pospuestos" : FILTERS.find((f) => f.id === filter).label} aria-activedescendant={selected ? "bj-" + selected.key : undefined}
             style={{ flex: "1 1 auto", minHeight: 0, overflowY: "auto", overscrollBehavior: "contain", padding: "8px 8px 24px 8px" }}>
@@ -224,7 +230,7 @@ function Face({ item, bot, size = 32 }) {
   // A room's own decision (a plan, a choice): the room's mark, as on Inicio.
   if (item.room) return <span aria-hidden="true" style={{ width: size + "px", height: size + "px", flex: "none", display: "grid", placeItems: "center", borderRadius: "var(--r-sm)", background: C.honeySoft, color: C.honeyText }}><Hash size={16} weight="bold" /></span>;
   if (item.from?.name && !item.from.botId && item.source !== "failed") return <PersonAvatar person={{ name: item.from.name, address: item.from.address }} size={size} />;
-  const Icon = item.source === "failed" ? CircleAlert : item.type === "mention" ? At : item.type === "thread" ? MessagesSquare : Inbox;
+  const Icon = item.source === "failed" ? CircleAlert : item.type === "mention" ? At : item.type === "thread" ? MessagesSquare : item.type === "result" ? Repeat : Inbox;
   return <span aria-hidden="true" style={{ width: size + "px", height: size + "px", flex: "none", display: "grid", placeItems: "center", borderRadius: "var(--r-sm)", background: item.needs ? C.honeySoft : C.chip, color: item.needs ? C.honeyText : C.text3 }}><Icon size={16} /></span>;
 }
 
@@ -270,7 +276,7 @@ function Detail({ item, store, bots, botOf, onOpen, onDone, onSnooze }) {
   const choices = snoozeChoices();
   const actions = (
     <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px" }}>
-      {item.href ? <button type="button" className={card ? "u4-sec" : "u4-pri"} onClick={onOpen} style={card ? B.secondary : B.primary}><ExternalLink size={16} aria-hidden="true" />{item.type === "thread" ? "Abrir el hilo" : item.needs ? "Ir a donde está" : "Ir al mensaje"}</button> : null}
+      {item.href ? <button type="button" className={card ? "u4-sec" : "u4-pri"} onClick={onOpen} style={card ? B.secondary : B.primary}><ExternalLink size={16} aria-hidden="true" />{item.type === "thread" ? "Abrir el hilo" : item.type === "result" ? "Ver la conversación" : item.needs ? "Ir a donde está" : "Ir al mensaje"}</button> : null}
       {item.canDone ? <button type="button" className="u4-sec" onClick={onDone} style={B.secondary}><Check size={16} aria-hidden="true" />{"Hecho"}</button> : null}
       {item.canSnooze && !item.snoozedUntil ? (
         <MenuButton menuLabel="Recordar después" placement="bottom-start" showTitle={false} className="u4-sec" style={{ ...B.secondary, display: "inline-flex", alignItems: "center", gap: "6px" }}

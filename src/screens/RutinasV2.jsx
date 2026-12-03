@@ -5,13 +5,15 @@ import Shell from "../components/v2/Shell.jsx";
 import { BotPresence } from "../components/v2/Presence.jsx";
 import TrabajoHeader, { BotDot, TrabajoTop, trabajoMain } from "../components/v3/TrabajoHeader.jsx";
 import { useAction, useResource, useStore } from "../lib/store.jsx";
-import { del, patch, post } from "../lib/api.js";
+import { del, get, patch, post } from "../lib/api.js";
 import { navigate, useRouter } from "../lib/router.jsx";
 import { ago, isRoom } from "../lib/format.js";
 import { later, useHidden } from "../lib/undoToast.js";
 import { scrollBehavior } from "../lib/motion.js";
 import WebhookPanel, { HOOK_DEFAULT } from "../components/rutinas/WebhookPanel.jsx";
 import RoutineApprovals from "../components/rutinas/RoutineApprovals.jsx";
+import RoutineIdeas from "../components/rutinas/RoutineIdeas.jsx";
+import { personTz } from "../components/rutinas/RoutineOffer.jsx";
 import { C, alpha } from "../lib/theme.js";
 
 // Colmena 3 · Trabajo › Rutinas (design/V3Rutinas.dc.html): what repeats. «Nueva rutina» reads
@@ -86,6 +88,7 @@ function whereLabel(where, missions) {
 }
 
 const OUTS = [
+  { id: "bandeja", label: "te lo deja en tu Bandeja", title: "Te lo deja en tu Bandeja", desc: "Con el resultado de cada vez", notify: "resultado", prompt: "", output: "bandeja" },
   { id: "hoy", label: "te lo deja en Inicio", title: "Te lo deja en Inicio", desc: "Lo verás al abrir Colmena", glyph: "☀", tint: C.honeySoft, notify: "resultado", prompt: "" },
   { id: "correo", label: "te lo manda por correo", title: "Te lo manda por correo", desc: "Antes de enviarlo te pide permiso", glyph: "@", tint: "var(--c-accent-soft)", notify: "resultado", prompt: "Cuando acabes, mándame el resultado por correo." },
   { id: "archivo", label: "lo guarda en la Biblioteca", title: "Lo guarda en la Biblioteca", desc: "Sin avisarte; lo buscas cuando quieras", glyph: "▤", tint: "var(--c-ok-soft)", notify: "fallo", prompt: "Guarda el resultado como un archivo, sin avisarme salvo que algo falle." },
@@ -133,6 +136,19 @@ export default function RutinasV2() {
   const [filter, setFilter] = useState({ encargos: "encargo", "tareas-fijas": "encargo", recordatorios: "recordatorio" }[query.pestana] || "todas");
   const [open, setOpen] = useState(query.nueva === "1");
   useEffect(() => { if (query.nueva === "1") setOpen(true); }, [query.nueva]);
+  // «Ajustar» on a routine template (?plantilla=<id>&app=<app>): the builder opens filled in with it.
+  const [draft, setDraft] = useState(null);
+  const [draftError, setDraftError] = useState(null);
+  useEffect(() => {
+    if (!query.plantilla || !query.app) return;
+    let live = true;
+    get(`/routine-templates/${encodeURIComponent(query.plantilla)}/draft?app=${encodeURIComponent(query.app)}&tz=${encodeURIComponent(personTz() || "")}`)
+      .then((d) => { if (!live) return; setDraft(d); setOpen(true); requestAnimationFrame(() => document.getElementById("nueva")?.scrollIntoView({ block: "start", behavior: scrollBehavior() })); })
+      .catch((e) => { if (live) setDraftError(e.message); });
+    return () => { live = false; };
+  }, [query.plantilla, query.app]);
+  // «Ideas para tus apps» (#ideas from the after-connect card): scrolled to once it is there.
+  useEffect(() => { if (location.hash === "#ideas") requestAnimationFrame(() => document.getElementById("ideas")?.scrollIntoView({ block: "start", behavior: scrollBehavior() })); }, []);
   // ?id=<rule> (links from notices and the old /automatizaciones page) opens that routine's editor.
   useEffect(() => { if (query.id) openChange(query.id); }, [query.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const [orderForm, setOrderForm] = useState(false);
@@ -171,7 +187,8 @@ export default function RutinasV2() {
       <TrabajoHeader action={{ label: "Nueva rutina", onClick: openNew }} />
       <div style={trabajoMain()}>
         <TrabajoTop tab="rutinas" />
-        {open ? <RoutineBuilder team={team} skills={skills} missions={missions} initialWhat={query.texto || ""} initialWho={query.bot || null} onClose={() => setOpen(false)} onSaved={(id) => openChange(id, "when")} /> : null}
+        {draftError ? <p role="alert" style={{ margin: 0, fontSize: "var(--t-ui)", color: "var(--c-error)" }}>{draftError}</p> : null}
+        {open ? <RoutineBuilder key={draft ? "t:" + draft.template.id : "new"} team={team} skills={skills} missions={missions} initialWhat={query.texto || ""} initialWho={query.bot || null} draft={draft} onClose={() => { setOpen(false); setDraft(null); }} onSaved={(id) => openChange(id, "when")} /> : null}
         {changingRule ? <RoutineBuilder key={changing + ":" + reloads} team={team} skills={skills} missions={missions} rule={changingRule} initialOpen={changingPart} onReload={() => setReloads((n) => n + 1)} onClose={() => setChanging(null)} /> : null}
         {/* Its red lines: who else decides them, and what it may do at its time with nobody there. */}
         {changingRule ? <RoutineApprovals key={"ra:" + changingRule.id} rule={changingRule} /> : null}
@@ -210,6 +227,8 @@ export default function RutinasV2() {
           ) : !loading && rows.length ? <p style={{ margin: 0, padding: "16px 4px", fontSize: "var(--t-body)", color: "var(--c-text-3)" }}>{{ hora: "Ninguna rutina por horario.", algo: "Ninguna rutina que salte cuando pasa algo.", recordatorio: "Sin recordatorios por tema.", encargo: "Sin tareas fijas." }[filter]}</p> : null}
           {filter === "recordatorio" ? <ReminderSample sample={intentList[0]} atlas={atlas} /> : null}
         </section>
+        <div aria-hidden="true" style={{ height: "1px", margin: "12px 0 4px", background: "var(--c-line)" }} />
+        <RoutineIdeas />
       </div>
       </main>
     </Shell>
@@ -408,7 +427,7 @@ function shownAsIs(a) {
 function fromRule(a, dates) {
   const c = a.trigger?.config || {};
   const lines = String(a.prompt || "").split("\n").map((s) => s.trim()).filter(Boolean);
-  const out = OUTS.find((o) => o.prompt && lines.slice(1).includes(o.prompt)) || OUTS[0];
+  const out = a.output === "bandeja" ? OUTS[0] : OUTS.find((o) => o.prompt && lines.slice(1).includes(o.prompt)) || OUTS[1];
   const before = { "15|minutos": "15 minutos", "1|horas": "1 hora", "1|días": "1 día" }[`${c.antelacion}|${c.unidad}`] || "1 hora";
   return {
     type: a.trigger?.type || "semana", hour: c.hora || c.semHora || c.vezHora || "09:00", workdays: (c.dias || [1, 2, 3, 4, 5]).length !== 7,
@@ -422,10 +441,21 @@ function fromRule(a, dates) {
   };
 }
 
+/** The builder's state for a routine template («Ajustar»): its own words, bot, time and destination. */
+function fromDraft(d) {
+  const c = d.trigger?.config || {};
+  return {
+    type: d.trigger?.type || "dia", hour: c.hora || c.semHora || "09:00", workdays: (c.dias || [1, 2, 3, 4, 5]).length !== 7, dow: c.semDia ?? 1,
+    who: d.botId, what: low(d.what || d.name), out: d.output === "bandeja" ? "bandeja" : "hoy",
+    where: d.output === "chat" ? "misma" : d.delivery?.mode === "sala" && d.delivery.missionId ? "sala:" + d.delivery.missionId : "nueva",
+    extra: String(d.prompt || "").split("\n").map((x) => x.trim()).filter(Boolean),
+  };
+}
+
 // «Hacerlo una rutina» from a chat's «+»: what you wrote and who you wrote to come filled in.
 // With `rule`, the same sentence changes a saved routine: only the parts you touch are sent, with
 // the version it loaded (editedAt), so two editors never overwrite each other.
-function RoutineBuilder({ team, skills, missions, onClose, initialWhat = "", initialWho = null, rule = null, onReload, onSaved = null, initialOpen = null }) {
+function RoutineBuilder({ team, skills, missions, onClose, initialWhat = "", initialWho = null, rule = null, onReload, onSaved = null, initialOpen = null, draft = null }) {
   const { run } = useStore();
   const editing = !!rule;
   const [loaded] = useState(rule);
@@ -443,6 +473,7 @@ function RoutineBuilder({ team, skills, missions, onClose, initialWhat = "", ini
     type: "semana", hour: "09:00", workdays: true, dow: 1, date: dates[0][0], everyN: 1, everyUnit: "horas",
     from: "", folder: "", before: "1 hora", meetWord: "", room: rooms[0]?.title || "", roomMode: "mencion", sheet: "", col: "",
     who: firstBot?.id || null, what: initialWhat.trim() ? low(initialWhat.trim().replace(/\.$/, "")) : GENERIC_IDEAS[0][0], custom: "", out: "hoy", extra: [], where: "nueva", hook: HOOK_DEFAULT,
+    ...(draft ? fromDraft(draft) : {}),
   });
   const [dirty, setDirty] = useState({});
   const [open, setOpen] = useState(editing ? initialOpen : "when");
@@ -452,7 +483,7 @@ function RoutineBuilder({ team, skills, missions, onClose, initialWhat = "", ini
   const set = (p, part) => { setB((x) => ({ ...x, ...p })); setSavedId(null); if (part) setDirty((d) => ({ ...d, [part]: true })); };
   const setWhen = (p) => set(p, "when");
   const who = team.find((x) => x.id === b.who) || null;
-  const out = OUTS.find((o) => o.id === b.out) || OUTS[0];
+  const out = OUTS.find((o) => o.id === b.out) || OUTS[1];
   const kind = TIME_TYPES.includes(b.type) ? "hora" : "algo";
   // Someone (another window, the details page) saved this routine after it was opened here; the
   // versions this editor saved itself may reach the store before their answer does.
@@ -467,7 +498,7 @@ function RoutineBuilder({ team, skills, missions, onClose, initialWhat = "", ini
   const autoName = useMemo(() => {
     if (!loaded) return true;
     const st = fromRule(loaded, dates);
-    const o = OUTS.find((x) => x.id === st.out) || OUTS[0];
+    const o = OUTS.find((x) => x.id === st.out) || OUTS[1];
     return loaded.name === nameOf(sentenceOf(st, whenOf(st, dates), team.find((x) => x.id === st.who), o, missions));
   }, [loaded]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -485,6 +516,8 @@ function RoutineBuilder({ team, skills, missions, onClose, initialWhat = "", ini
       hoja: { hoja: b.sheet.trim(), ...(b.col.trim() ? { cambio: "columna", columna: b.col.trim() } : { cambio: "fila" }) },
       webhook: { ...b.hook, filtros: (b.hook.filtros || []).filter((f) => f.ruta.trim()).map((f) => ({ ruta: f.ruta.trim(), op: f.op, valor: f.valor })) },
     }[t];
+    // A template's time stays as the server set it (in the routines' zone) until you change it.
+    if (draft && !dirty.when && t === draft.trigger?.type) return { type: t, config: draft.trigger.config, sentence: whenText };
     return { type: t, config, sentence: whenText };
   };
   const tooOften = b.type === "cada" && everyMinutes(b.everyN, b.everyUnit) < MIN_EVERY;
@@ -498,11 +531,16 @@ function RoutineBuilder({ team, skills, missions, onClose, initialWhat = "", ini
     : null;
   const delivery = () => (b.where.startsWith("sala:") ? { mode: "sala", missionId: b.where.slice(5) } : { mode: b.where });
   const prompt = () => [cap(b.what) + ".", out.prompt, ...(b.extra || [])].filter(Boolean).join("\n");
+  // Where the result is left: the Bandeja, the routine's own chat, or a room.
+  const output = () => out.output || (b.where === "misma" ? "chat" : b.where.startsWith("sala:") ? "sala" : undefined);
   const body = (enabled) => ({
-    name: nameOf(sentenceOf(b, whenText, who, out, missions)),
+    name: draft && !Object.keys(dirty).length ? draft.name : nameOf(sentenceOf(b, whenText, who, out, missions)),
     botId: who.id,
     prompt: prompt(),
     trigger: trigger(), notify: out.notify, enabled, delivery: delivery(),
+    ...(output() ? { output: output() } : {}),
+    // From a template: the server adds, from the template itself, that it may read that app.
+    ...(draft ? { template: draft.template } : {}),
   });
   // Editing: only what you touched, with the version you loaded (a 409 means someone saved first).
   const changes = () => {
@@ -511,6 +549,7 @@ function RoutineBuilder({ team, skills, missions, onClose, initialWhat = "", ini
     if (dirty.who) c.botId = who.id;
     if (dirty.what || dirty.out) c.prompt = prompt();
     if (dirty.out) c.notify = out.notify;
+    if ((dirty.out || dirty.where) && output()) c.output = output();
     if (dirty.where) c.delivery = delivery();
     if (autoName && Object.keys(c).length) c.name = nameOf(sentenceOf(b, whenText, who, out, missions));
     return c;
@@ -579,10 +618,12 @@ function RoutineBuilder({ team, skills, missions, onClose, initialWhat = "", ini
   }, [skills, who?.id]);
   const applyCustom = () => { const t = b.custom.trim(); if (t) { set({ what: low(t).replace(/\.$/, ""), custom: "" }, "what"); setOpen("out"); } };
   const tokens = [["", whenText, "when"], [", ", who?.name || "alguien", "who"], [" ", b.what, "what"], [" y ", out.label, "out"], [", ", where, "where"]];
+  // Left in the Bandeja, a run's own conversation is not where you read it: that part is not shown.
+  const shownTokens = out.id === "bandeja" && b.where === "nueva" ? tokens.filter(([, , k]) => k !== "where") : tokens;
   const homeList = b.where.startsWith("sala:") && !homes.some((m) => "sala:" + m.id === b.where) ? [...homes, ...missions.filter((m) => "sala:" + m.id === b.where)] : homes;
 
   return (
-    <section id="nueva" aria-labelledby="new-t" style={{ scrollMarginTop: "24px", display: "flex", flexDirection: "column", gap: "18px", padding: "26px 28px", borderRadius: "var(--r-lg)", background: "var(--c-card)", border: "1px solid var(--c-line)", animation: "sheet .45s cubic-bezier(.2,.8,.2,1)" }}>
+    <section id="nueva" aria-labelledby="new-t" style={{ scrollMarginTop: "88px", display: "flex", flexDirection: "column", gap: "18px", padding: "26px 28px", borderRadius: "var(--r-lg)", background: "var(--c-card)", border: "1px solid var(--c-line)", animation: "sheet .45s cubic-bezier(.2,.8,.2,1)" }}>
       <div style={{ display: "flex", flexWrap: "wrap", alignItems: "baseline", justifyContent: "space-between", gap: "10px" }}>
         <h2 id="new-t" style={{ margin: 0, fontSize: "var(--t-body)", fontWeight: 600 }}>{editing ? "Cambiar la rutina" : "Nueva rutina"}</h2>
         <span style={{ display: "flex", alignItems: "center", gap: "10px", fontSize: "var(--t-ui)", color: "var(--c-text-3)" }}>
@@ -591,13 +632,16 @@ function RoutineBuilder({ team, skills, missions, onClose, initialWhat = "", ini
         </span>
       </div>
       <p style={{ margin: 0, font: "500 clamp(var(--t-heading), 2.6vw, var(--t-display-s))/1.45 'Bricolage Grotesque', sans-serif", letterSpacing: "-0.02em" }}>
-        {tokens.map(([before, label, k]) => (
+        {shownTokens.map(([before, label, k], i) => (
           <span key={k}>
             <span>{before}</span>
-            <button type="button" onClick={() => setOpen(open === k ? null : k)} aria-expanded={open === k} style={{ padding: "0 8px", margin: "0 2px", border: 0, borderRadius: "var(--r-md)", background: open === k ? C.accentSoft : "var(--c-chip)", color: INK, font: "inherit", textDecoration: "underline", textDecorationColor: alpha(.3), textUnderlineOffset: "6px", cursor: "pointer" }}>{label}</button>
+            {/* The full stop stays with the last part: it never wraps onto a line of its own. */}
+            <span style={i === shownTokens.length - 1 ? { whiteSpace: "nowrap" } : undefined}>
+              <button type="button" onClick={() => setOpen(open === k ? null : k)} aria-expanded={open === k} style={{ padding: "0 8px", margin: "0 2px", border: 0, borderRadius: "var(--r-md)", background: open === k ? C.accentSoft : "var(--c-chip)", color: INK, font: "inherit", textDecoration: "underline", textDecorationColor: alpha(.3), textUnderlineOffset: "6px", cursor: "pointer" }}>{label}</button>
+              {i === shownTokens.length - 1 ? "." : null}
+            </span>
           </span>
         ))}
-        .
       </p>
 
       {open === "when" ? (
