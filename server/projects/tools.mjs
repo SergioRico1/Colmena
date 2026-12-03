@@ -22,6 +22,7 @@ import {
 } from "./files.mjs";
 import { RUN_LIMITS, installCommand, nodeExecutable, packageDependencies, projectEnv, readPackage, runArgv, scriptCommand } from "./run.mjs";
 import { DevServers, serveKind } from "./servers.mjs";
+import { CanvasHost } from "../canvas-host.mjs";
 import { runConfined, sandboxKey } from "../computer/sandbox.mjs";
 import { deferredResult } from "../redlines.mjs";
 
@@ -123,6 +124,9 @@ export class Projects {
     this.colmenaRoot = colmenaRoot;
     this.servers = servers || new DevServers({ onStop: (s) => this.revoke(s) });
     if (!this.servers.onStop) this.servers.onStop = (s) => this.revoke(s);
+    // The room's «Vista previa» and «Lienzo» (server/canvas-host.mjs): a server that stops takes its proxy with it.
+    this.canvas = new CanvasHost();
+    this.servers.listeners?.add((view) => { if (view?.port && !["starting", "running"].includes(view.status)) this.canvas.closeProxy(view.port); });
     // A cancelled or deleted conversation stops its servers.
     store?.listeners?.add((change) => {
       if (change?.type !== "record" || change.kind !== "missions") return;

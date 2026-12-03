@@ -33,6 +33,7 @@ import { Scheduler } from "./scheduler.mjs";
 import { registerLearningRoutes } from "./learning-routes.mjs";
 import { registerComputerRoutes } from "./computer/routes.mjs";
 import { registerProjectRoutes } from "./projects/routes.mjs";
+import { registerCanvasRoutes } from "./canvas-routes.mjs";
 import { registerCodeRoutes, codeUploadParser } from "./code/routes.mjs";
 import { registerInteractionRoutes, extendState } from "./interject.mjs";
 import { Watcher, registerWatchRoutes } from "./watch.mjs";
@@ -514,6 +515,7 @@ export function createApp({ store, runtime, session, scheduler, connections, get
   app.locals.interaction = registerInteractionRoutes(app, { store, runtime, scheduler, connections, aiConnected, providerStatus, check, mustGet, HttpError, createAutomation, automationView });
   if (computer) registerComputerRoutes(app, { store, runtime, computer });
   if (runtime?.projects) registerProjectRoutes(app, { store, projects: runtime.projects });
+  if (runtime?.projects?.canvas) registerCanvasRoutes(app, { store, projects: runtime.projects }); // the room's live panel
   if (runtime?.code) registerCodeRoutes(app, { code: runtime.code });
   registerWatchRoutes(app, { store, watcher, check, z, HttpError });
   registerVoiceLiveRoutes(app, { store, runtime, connections, check, z, HttpError }); // «Hablar»: live voice through Codex

@@ -302,6 +302,7 @@ async function close() {
   peers.stop();
   desktop.close();
   runtime.projects?.servers.shutdown();
+  runtime.projects?.canvas?.shutdown();
   runtime.code?.shutdown();
   provider.close?.(); // Claude Code processes of the «Claude Code de este ordenador» engine
   session.closePending();
