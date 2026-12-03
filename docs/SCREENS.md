@@ -266,6 +266,57 @@ Reglas y protocolo en `server/bot-threads.mjs` y `docs/PEOPLE.md` › Salas. En 
   quien la creó: los demás lo ven desactivado con «Lo decide <nombre>». Una sala movida y con el ajuste apagado sugiere
   una vez, en una franja neutra bajo la cabecera, «Contestar en hilos» / «Ahora no».
 
+## La sala: chat y panel en vivo, sobre paneles flotantes (2026-12-03)
+
+Dirección aprobada por el dueño (cualidades de dos fotos de otra app, nunca su diseño ni sus nombres). Contrato en
+`.impeccable/surfaces/src-screens-room-jsx.md`.
+
+- **Paneles flotantes** (`styles/room-shell.css`, clase `.sala-shell`): la sala se dibuja sobre un fondo un escalón más
+  hondo (`--c-ground` en `base.css`, casi negro en oscuro, `#ECECE6` en claro) con el chat y el panel lateral como
+  superficies redondeadas (`--r-xl`) y 8 px de separación. La cabecera es una píldora dentro del chat; el cuadro de
+  escribir, una tarjeta de dos filas (el texto arriba; para quién, adjuntar, emoji, formato, «Piensa», dictado y enviar
+  abajo). En el móvil no hay fondo: los paneles van de borde a borde. Solo las salas lo usan.
+- **«Piensa: normal / a fondo»**: un chip del cuadro (menú de dos opciones) que manda `deep` con ese mensaje, como
+  «Pensar a fondo» de «+». El texto de ayuda es «¿Qué hacemos en esta sala?» (las @ siguen igual).
+- **Panel en vivo** (`room/LivePanel.jsx`, `lib/liveRoom.js`), con el botón de dividir de la cabecera
+  (`?vivo=vista|lienzo|vivo` lo abre en esa pestaña). Pestañas en píldora:
+  - «Vista previa»: lo último que hacen los bots o el trabajo en marcha (un servidor de desarrollo en marcha va
+    primero): página web, presentación (diapositiva a diapositiva), Word, Excel, imagen o PDF; el selector de la
+    segunda fila elige otro. Una web o un servidor se ven en móvil (390), tableta (820) u ordenador. Un proyecto
+    estático parado se puede arrancar desde aquí («Arrancar la vista previa»: lo sirve Colmena, sin ejecutar nada del
+    proyecto); uno con scripts se le pide a un bot, que pide permiso una vez como siempre.
+  - «Lienzo»: la misma página o diapositiva con zonas que se pueden señalar: al pasar, una caja discontinua con cuatro
+    asas; al pulsar (o con «Zonas», una lista con flechas e Intro para hacerlo sin ratón) queda fija y aparece «Pedir un
+    cambio aquí». Eso pone en el cuadro un chip azul de la zona (y en la app de escritorio una captura de esa parte,
+    que va adjunta): el bot recibe el selector, la etiqueta, hasta 200 caracteres de su texto y la caja, envuelto como
+    contenido de fuera (`server/mention-refs.mjs` › `region`). En una sala con personas viaja como una línea de texto.
+  - «En vivo»: el navegador del bot (`BrowserLive`) y «Entre bots»: los traspasos y los choques.
+  - **La píldora de estado** flota abajo: la cara del bot con su color y lo que hace ahora («Nora · Programando
+    src/lib/goals.ts»), de la actividad en directo o del último paso del bot que trabaja. Está siempre (oculta si nadie
+    trabaja): aparecer no mueve nada.
+  - Se abre sola una vez por sala y sesión cuando un bot empieza a hacer algo que mirar mientras estás (un entregable
+    con vista previa, un servidor que arranca, un bot que navega); si la cerraste en esa sala, no vuelve a abrirse sola.
+    Ya no se abren solas las pestañas «Vista previa» ni «Navegador» del panel lateral.
+  - Por debajo de unos 1100 px se abre como hoja sobre el chat (Esc o la X la cierran).
+  - El lado derecho lo ocupa, por orden: el hilo abierto, un panel del «…», el panel en vivo y «Miembros».
+- **Seguridad de las vistas previas** (`server/canvas-host.mjs`, `canvas-routes.mjs`, `canvas-picker.mjs`): cada página
+  corre en otro origen (puertos 5300–5399 de 127.0.0.1), nunca en el de Colmena. Una página hecha por un bot o una
+  diapositiva la lee Colmena en el servidor (el navegador nunca manda el HTML), se sirve con un token que caduca, una
+  política que no deja salir a nada (`default-src 'none'`, scripts en línea solo) y un `iframe` con `sandbox` solo
+  `allow-scripts` (origen opaco). Un servidor de desarrollo pasa por un proxy propio (su puerto, para que Vite funcione)
+  que quita cookies, `Origin` y `X-Frame-Options`, inyecta el selector y añade una política que solo deja hablar con su
+  propio origen, https y su socket: nunca con `http://127.0.0.1:<Colmena>`. La API de Colmena además rechaza otro
+  origen y toda escritura sin su token. Página y sala solo se hablan por `postMessage`; la sala solo acepta mensajes
+  de su propio `iframe` y lee cada campo con límites (`lib/canvasRef.js`).
+- **Bots que hablan entre ellos** (`room/BotTalk.jsx`): en el chat, en su sitio en el tiempo, cada traspaso «Nora ·
+  Investigación → Vera · Redacción» con caras, colores y papel, y su frase debajo; si dos bots cambian el mismo
+  archivo a la vez (`botClashes`), una línea naranja (nunca miel) tras los bots que trabajan.
+- **Píldoras en los mensajes de un bot**: tras la hora, su estado y su papel («hecho · coordina», «trabajando ·
+  diseña»); a la derecha, «Responder» en la última respuesta de la sala y «Aprobar» en miel cuando ese bot tiene una
+  línea roja esperando (lleva a su tarjeta, que no cambia).
+- QA: `COLMENA_DATA_DIR=.local/qa-data node scripts/seed-room-live-qa.mjs` (tras `seed-qa.mjs`) crea `/sala/m-live` con
+  cada tipo de entregable, un proyecto estático, dos bots en el mismo archivo, traspasos y una aprobación.
+
 ## Comprobación
 - `npx vite build` sin errores.
 - `node scripts/a11y-scan.mjs <url>` (servidor con datos de QA, `scripts/seed-qa.mjs`): recorre las rutas principales y avisa de

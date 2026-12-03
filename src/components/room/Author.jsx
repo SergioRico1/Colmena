@@ -82,7 +82,8 @@ export function AuthorAvatar({ author, size = 32, state = "rest" }) {
 }
 
 /** «Vera [Redacción] bot de Lucía · para Marta 10:12» (design/v4 › .mh). */
-export function AuthorHead({ author, at = null, to = null, note = null, children = null }) {
+/** `tag`: what replaces the role tag of a bot (its state and role, room/RoomParts.jsx › botPills), after the time. */
+export function AuthorHead({ author, at = null, to = null, note = null, children = null, tag = null }) {
   const names = useBotNames();
   const open = useOpenBot();
   const openPerson = useOpenPerson();
@@ -95,10 +96,12 @@ export function AuthorHead({ author, at = null, to = null, note = null, children
       {bot && open ? <button type="button" className="n" onClick={() => open(author)} title={`Ver el perfil de ${v.name}`}>{v.name}</button> : person ? <button type="button" className="n" onClick={(e) => openPerson(author, e.currentTarget)} title={`Ver la ficha de ${v.name}`}>{v.name}</button> : <span className="n">{v.name}</span>}
       {/* A bot of yours shows its role only: «bot» is said to a screen reader (someone else's says «bot de …»). */}
       {bot && v.mine ? <span style={srOnly}>{", bot"}</span> : null}
-      {bot && v.role ? <span className="v4-tag">{v.role}</span> : null}
+      {bot && !tag && v.role ? <span className="v4-tag">{v.role}</span> : null}
       {bot && !v.mine && v.whose && v.name === (author?.name || v.name) ? <span className="of">{v.whose}</span> : null}
       {tail.length ? <span className="of">{tail.join(" · ")}</span> : null}
       {at ? <time dateTime={at}>{time(at)}</time> : null}
+      {/* Last, so its words changing («trabajando» → «hecho») move nothing after them. */}
+      {bot && tag ? tag : null}
       {children}
     </span>
   );

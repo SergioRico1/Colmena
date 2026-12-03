@@ -16,9 +16,9 @@ const base = args.find((a) => !a.startsWith("--")) || "http://localhost:4319";
 const only = (flag("only", "") || "").split(",").filter(Boolean);
 const verbose = args.includes("--verbose");
 
-/** The main routes, on the records scripts/seed-qa.mjs writes. */
+/** The main routes, on the records scripts/seed-qa.mjs writes (the live room: scripts/seed-room-live-qa.mjs). */
 export const ROUTES = [
-  ["Inicio", "/"], ["Bandeja", "/bandeja"], ["BandejaMenciones", "/bandeja?f=menciones"], ["Chat", "/chat/nora?c=m-chat"], ["Sala", "/sala/m-q3"], ["Hilo", "/sala/m-q3?hilo=q3-1"], ["Trabajo", "/trabajo"],
+  ["Inicio", "/"], ["Bandeja", "/bandeja"], ["BandejaMenciones", "/bandeja?f=menciones"], ["Chat", "/chat/nora?c=m-chat"], ["Sala", "/sala/m-q3"], ["Hilo", "/sala/m-q3?hilo=q3-1"], ["SalaVista", "/sala/m-live?vivo=vista"], ["SalaLienzo", "/sala/m-live?vivo=lienzo"], ["SalaEnVivo", "/sala/m-live?vivo=vivo"], ["Trabajo", "/trabajo"],
   ["Rutinas", "/trabajo/rutinas"], ["Objetivos", "/trabajo/objetivos"], ["Codigo", "/codigo"], ["Equipo", "/equipo"],
   ["Bot", "/equipo/tomas"], ["Archivos", "/biblioteca"], ["Notas", "/biblioteca/notas"], ["Habilidades", "/biblioteca/habilidades"],
   ["Memoria", "/biblioteca/memoria"], ["Actividad", "/actividad"], ["Ajustes", "/ajustes"], ["AjustesIA", "/ajustes/ia"],

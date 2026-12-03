@@ -3,7 +3,7 @@ import { PlusWhere } from "../components/room/RoomPlus.jsx";
 import { AskBotHere, PersonQuickCard, RoomPulse, RoomSearch, TypingPill } from "../components/room/RoomLive.jsx";
 import { OpenPerson } from "../components/room/Author.jsx";
 import { EmptyArt } from "../components/Hive.jsx";
-import { AlarmClock, Archive, Bookmark, CheckSquare, DoorOpen, FileText, FolderOpen, Globe, Hash, ListChecks, Lock, LockSimple, MessageSquareReply, MessagesSquare, PanelRight, Pencil, Search, SquareTerminal, UserPlus, Users, UsersThree, Ellipsis } from "../components/Icon.js";
+import { AlarmClock, Archive, Bookmark, CheckSquare, DoorOpen, FileText, FolderOpen, Globe, Hash, ListChecks, Lock, LockSimple, MessageSquareReply, MessagesSquare, PanelRight, Pencil, AppWindow, Search, SquareTerminal, UserPlus, Users, UsersThree, Ellipsis } from "../components/Icon.js";
 import Shell from "../components/v2/Shell.jsx";
 import NowBar from "../components/v2/chat/NowBar.jsx";
 import BotFace from "../components/BotFace.jsx";
@@ -25,7 +25,6 @@ import PositionRail, { railItems } from "../components/room/PositionRail.jsx";
 import FilesPanel, { FileView, fileIcon } from "../components/room/FilesPanel.jsx";
 import BrowserLive from "../components/computer/BrowserLive.jsx";
 import TerminalPanel, { commandsOf } from "../components/computer/TerminalPanel.jsx";
-import { useAutoPreview } from "../lib/autoPreview.js";
 import { useOpenFileRequests } from "../components/v2/chat/ChangedFiles.jsx";
 import AsidePanel, { askAsideAbout } from "../components/room/AsidePanel.jsx";
 import SelectionPopup, { quoteInto } from "../components/room/SelectionPopup.jsx";
@@ -58,6 +57,9 @@ import { CompletionNote } from "../components/v3/dia/Completion.jsx";
 import NotFound from "./NotFound.jsx";
 import { currentBreakpoint } from "../lib/breakpoint.js";
 import MessagesSkeleton from "../components/v2/chat/MessagesSkeleton.jsx";
+import LivePanel, { rememberLiveClosed } from "../components/room/LivePanel.jsx";
+import { botClashes, handoffs } from "../lib/liveRoom.js";
+import "../styles/room-shell.css";
 
 // The one room screen (docs/PLAN-equipo-y-salas.md, scope 3; docs/CONTRACT.md §18): every room,
 // private or with people, at /sala/:id. A room is the parent of a sala of your bots (a mission,
@@ -135,7 +137,12 @@ function Room({ id, query }) {
   // The right panel's two tabs: the bot you opened from a face or a name, and «Miembros».
   const [profile, setProfile] = useState(null); // {id, owner: address | null, name}
   const [panelTab, setPanelTab] = useState("miembros");
-  useEffect(() => { setError(null); setSearching(false); setRenaming(null); setSheet(null); setProfile(null); setPanelTab("miembros"); }, [roomId]);
+  // The live panel (room/LivePanel.jsx): closed until you open it or a bot starts making something to look at.
+  const [liveOpen, setLiveOpen] = useState(false);
+  const [liveTab, setLiveTab] = useState("vista");
+  useEffect(() => { setError(null); setSearching(false); setRenaming(null); setSheet(null); setProfile(null); setPanelTab("miembros"); setLiveOpen(false); setLiveTab("vista"); }, [roomId]);
+  // ?vivo=vista|lienzo|vivo opens it on that tab (a link, the a11y scan).
+  useEffect(() => { if (["vista", "lienzo", "vivo"].includes(query?.vivo)) { setLiveTab(query.vivo); setLiveOpen(true); } }, [roomId, query?.vivo]);
 
   const { mission, steps: missionSteps, thread, artifacts, approvals, live, activity, memberIds } = room;
   // What someone asked one of your bots here is decided on its own card (RoomAsks), once.
@@ -180,19 +187,21 @@ function Room({ id, query }) {
   const progress = mission?.progress || { done: steps.filter((s) => ["completed", "done"].includes(s.status)).length, total: steps.filter((s) => s.kind !== "plan").length };
   const typing = mission ? typingInfo({ mission, activity, live, bots, steps }) : null;
   useEffect(() => { if (query?.panel && TABS[query.panel]) dock.open(TABS[query.panel]); }, [query?.panel]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A bot browsing shows in the live panel's «En vivo» (it opens on its own once): not as a dock tab too.
   const browsing = activity.find((a) => BROWSING.includes(a.verb));
-  const dismissed = useRef(false);
-  useEffect(() => { dismissed.current = false; }, [roomId]);
-  useEffect(() => { if (browsing && !dismissed.current && !dock.tabs.some((t) => t.kind === "navegador")) dock.open(TABS.navegador); }, [!!browsing]); // eslint-disable-line react-hooks/exhaustive-deps
-  const dockView = { ...dock, close: (tabId) => { if (tabId === "navegador") dismissed.current = true; dock.close(tabId); } };
+  const dockView = dock;
   const openDoc = (artifactId) => { const tabId = "doc:" + artifactId; if (dock.isVisible(tabId)) return dock.close(tabId); dock.open({ id: tabId, kind: "doc", artifactId }); };
   // A message's thread opens beside the room at ?hilo= (components/room/RoomThread.jsx), private or with people.
   const openReplies = (msgId) => navigate(`/sala/${encodeURIComponent(roomId)}` + (query?.hilo === msgId ? "" : "?hilo=" + encodeURIComponent(msgId)), { replace: !!query?.hilo });
   const openFile = (f) => dock.open({ id: "file:" + f.path, kind: "file", path: f.path, name: f.name, type: f.type });
   usePanelShortcuts(Object.entries(SHORTCUTS).map(([key, combo]) => ({ combo, run: () => dock.toggle(TABS[key]) })), !!mission);
+  // Stable, so the memoized live panel does not re-render with the room.
+  const openLive = useCallback((tab) => { if (tab) setLiveTab(tab); setLiveOpen(true); }, []);
+  const closeLive = useCallback(() => setLiveOpen(false), []);
+  const talk = useMemo(() => handoffs(thread, { limit: 40 }), [thread]);
+  const clashes = useMemo(() => botClashes(steps), [steps]);
   const workVersion = useMemo(() => steps.reduce((n, s) => n + (s.activity?.length || 0), 0) + artifacts.length + missionRows.length, [steps, artifacts, missionRows]);
-  // A web page a bot just made opens in «Vista previa» beside the room (OpenClaw's Canvas).
-  useAutoPreview(missionId, artifacts, (wf) => dock.open({ id: "file:" + wf, kind: "file", path: wf, name: wf.split("/").pop(), type: "code" }));
+  // A web page a bot just made opens in the live panel's «Vista previa» (room/LivePanel.jsx › useLiveAutoOpen).
   // A file named in an answer or in «Archivos cambiados» opens beside the room.
   useOpenFileRequests(missionId, openFile);
 
@@ -455,8 +464,9 @@ function Room({ id, query }) {
   const audience = { on: !!aside, toggle: toggleAside, label: only.label, hint: only.hint, available: only.available };
 
   // ---- the right panel: «Miembros», or the bot you opened from its face or name
-  const panelOpen = membersOpen && !dockShown && !threadId;
-  const showMembers = () => { if (dockShown) dock.setOpen(false); setMembersOpen(true); setPanelTab("miembros"); };
+  const liveShown = !!mission && liveOpen && !dockShown && !threadId;
+  const panelOpen = membersOpen && !dockShown && !threadId && !liveShown;
+  const showMembers = () => { if (dockShown) dock.setOpen(false); setLiveOpen(false); setMembersOpen(true); setPanelTab("miembros"); };
   const openBot = (author) => {
     const id = typeof author?.botId === "object" && author.botId ? author.botId.bot : author?.botId || author?.id;
     if (!id) return;
@@ -464,6 +474,7 @@ function Room({ id, query }) {
     setProfile({ id, owner, name: author.name || null });
     setPanelTab("perfil");
     if (dockShown) dock.setOpen(false);
+    setLiveOpen(false);
     setMembersOpen(true);
   };
 
@@ -504,14 +515,14 @@ function Room({ id, query }) {
       <OpenPerson.Provider value={shared ? openPerson : null}>
       <PlusWhere.Provider value={plusWhere}>
       <Shell active="chats" scroll={false} background="var(--c-app)">
-        <div style={{ position: "relative", display: "flex", height: "100%", alignItems: "stretch" }}>
-          <main aria-label={taskTalk ? "Conversación de la tarea " + taskTalk.title : "Sala " + title} style={{ flex: "999 1 520px", minWidth: "0", height: "100%", display: "flex", flexDirection: "column", containerType: "inline-size", containerName: "sala" }}>
+        <div className="sala-shell">
+          <main className="sala-chat" aria-label={taskTalk ? "Conversación de la tarea " + taskTalk.title : "Sala " + title}>
             <Announcer text={news} />
             {ready2 ? (
               <>
-                <header style={{ position: "relative", zIndex: 5, flex: "none", background: "var(--c-app)", borderBottom: "1px solid var(--c-line)", WebkitAppRegion: "drag" }}>
-                  {/* On a phone (styles/responsive.css) the name takes the first line and its buttons the second. */}
-                  <div className="r-wrap r-pad" style={{ minHeight: "56px", display: "flex", alignItems: "center", gap: "12px", padding: "0 12px 0 24px" }}>
+                <header className="sala-top">
+                  {/* A pill inside the panel (styles/room-shell.css). On a phone the name takes the first line and its buttons the second. */}
+                  <div className="sala-pill r-wrap">
                     <div className="r-grow" style={{ flex: "1 1 auto", minWidth: 0, display: "flex", alignItems: "center", gap: "12px", marginRight: "auto", WebkitAppRegion: "no-drag" }}>
                       {renaming !== null ? (
                         <form onSubmit={saveName} style={{ display: "flex", alignItems: "center", gap: "8px" }}>
@@ -554,9 +565,11 @@ function Room({ id, query }) {
                         </span>
                         <span aria-hidden="true" className="rh-count" style={{ whiteSpace: "nowrap" }}>{counts}</span>
                       </button>
+                      {mission ? <button type="button" className="v4-ib" aria-label={liveShown ? "Ocultar lo que construyen" : "Ver lo que construyen"} title={liveShown ? "Ocultar el panel en vivo" : "Vista previa, lienzo y en vivo"} aria-pressed={liveShown} aria-controls="sala-live"
+                        onClick={() => { if (liveShown) { rememberLiveClosed(roomId, true); setLiveOpen(false); } else { rememberLiveClosed(roomId, false); if (dockShown) dock.setOpen(false); if (threadId) closeThread(); setLiveOpen(true); } }}><AppWindow size={18} active={liveShown} /></button> : null}
                       {shared || mission ? <button type="button" className="v4-ib" aria-label="Buscar en la sala" title="Buscar en la sala" aria-pressed={searching} onClick={() => setSearching((v) => !v)}><Search size={18} /></button> : null}
                       <button type="button" className="v4-ib" aria-label={panelOpen ? "Ocultar el panel lateral" : "Ver el panel lateral"} title={panelOpen ? "Ocultar el panel lateral" : "Ver el panel lateral"} aria-pressed={panelOpen} aria-controls="sala-miembros"
-                        onClick={() => { if (dockShown) { dock.setOpen(false); setMembersOpen(true); } else setMembersOpen(!membersOpen); }}><PanelRight size={18} active={panelOpen} /></button>
+                        onClick={() => { if (dockShown) { dock.setOpen(false); setMembersOpen(true); } else if (liveShown) { setLiveOpen(false); setMembersOpen(true); } else setMembersOpen(!membersOpen); }}><PanelRight size={18} active={panelOpen} /></button>
                       <MenuButton label={"Más opciones de #" + title} menuLabel="Más opciones de la sala" items={menu} className="v4-ib"><Ellipsis size={18} /></MenuButton>
                     </span>
                   </div>
@@ -600,7 +613,7 @@ function Room({ id, query }) {
                           </div>
                         );
                       })() : null}
-                      <RoomMessages mission={mission} messages={rows} thread={thread} bots={bots} approvals={approvals} artifacts={artifacts} steps={steps} onOpenArtifact={openDoc} openArtifactId={null} showThread={false} onOpenReplies={mission ? openReplies : null} openRepliesId={threadId}
+                      <RoomMessages mission={mission} messages={rows} thread={thread} bots={bots} approvals={approvals} artifacts={artifacts} steps={steps} onOpenArtifact={openDoc} openArtifactId={null} showThread={false} onOpenReplies={mission ? openReplies : null} openRepliesId={threadId} talk={talk} clashes={clashes}
                         foreign={shared ? foreign : null} renderForeign={shared ? renderForeign : null} shareSlot={shared && !gone ? shareSlot : null} />
                       {/* A visible end when the sala finishes while you are here (lib/completion.js). */}
                       {mission ? <CompletionNote missionId={missionId} /> : null}
@@ -618,15 +631,16 @@ function Room({ id, query }) {
                     {shared ? <RoomAsks roomId={roomId} asks={asks} onDecided={refreshView} /> : null}
                     <RoomComposer mission={mission} bots={bots} memberIds={shared ? myBots.map((b) => b.id) : memberIds} typing={typing} messages={missionRows} below={follow.below} onJump={follow.toEnd} onSent={follow.toEnd}
                       secrets={pending.filter((a) => a.kind === "secret")} approvals={pending.filter((a) => a.kind !== "secret" && a.kind !== "question" && !rows.some((m) => m.approvalId === a.id && !m.replyTo))}
-                      aside={audience} commands={commands}
+                      aside={audience} commands={commands} think={!!mission}
                       shared={shared ? { roomId, view: guest ? { ...view, bots: [] } : view, onTyping: tl.typingNow, onSent: () => { tl.reload(); follow.toEnd(); }, onFiles: gone ? null : attach, disabled: gone || !view, above } : null}
-                      placeholder={gone ? "Ya no estás en esta sala" : shared ? `Mensaje en #${title} · @ para nombrar a una persona o a un bot` : `Mensaje en #${title} · @ para pedir algo a un bot`} />
+                      placeholder={gone ? "Ya no estás en esta sala" : "¿Qué hacemos en esta sala?"} />
                     
                   </div>
                 </div>
               </>
             ) : null}
           </main>
+          {ready2 && mission ? <LivePanel missionId={missionId} roomKey={roomId} shown={liveShown} tab={liveTab} onTab={setLiveTab} onOpen={openLive} onClose={closeLive} artifacts={artifacts} steps={steps} thread={thread} bots={bots} title={title} /> : null}
           {ready2 && mission && dockShown ? <SideDock dock={dockView} tabs={tabs} addable={addableTabs} widthKey="sala" label="Panel de la sala" tone="v3" /> : null}
           {ready2 && panelOpen ? (
             <MemberPanel view={shown} panel={panel} mission={mission} addable={addableBots} fileCount={fileCount} onRules={mission ? () => dock.open(TABS.reglas) : null} onFiles={mission ? () => dock.open(TABS.archivos) : null}

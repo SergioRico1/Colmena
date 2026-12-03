@@ -33,6 +33,7 @@
      shadows   shadow-pop (menus, dialogs) · shadow-lift (selected rows, segmented pills)
      misc      ink-rgb (for rgb(var(--c-ink-rgb) / .08) hairlines and hovers) · scroll · cut (the
                ring that cuts an avatar badge out of the surface it sits on)
+     ground    what floating panels sit on (rooms, styles/room-shell.css): a step below the panels
      page      the paper ground (#F5F5F2) of the Colmena 3 screens, whose white cards have no
                border; screens rebuilt on v4 use --c-app instead */
 :root,[data-theme="light"]{
@@ -50,6 +51,7 @@
   --c-shadow-lift:0 1px 2px rgba(18,19,26,.07),0 4px 12px -6px rgba(18,19,26,.18);
   --c-ink-rgb:18 19 26;--c-scroll:#CFCFC7;--c-cut:#FFFFFF;
   --c-page:#F5F5F2;
+  --c-ground:#ECECE6;
 }
 /* Dark: charcoal with a faint blue-black cast, sidebar darkest, raised surfaces lighter; honey
    cards sit on a dim amber ground, never a glow. */
@@ -68,6 +70,7 @@
   --c-shadow-lift:0 1px 2px rgba(0,0,0,.35),0 4px 12px -6px rgba(0,0,0,.6);
   --c-ink-rgb:241 241 244;--c-scroll:#3B3E49;--c-cut:#1A1B21;
   --c-page:#1A1B21;
+  --c-ground:#0F1014;
 }
 /* Older names, kept: they now follow the theme.
      --c-placeholder   placeholders and the faintest small text (4.5:1 or better)

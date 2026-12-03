@@ -301,3 +301,7 @@ export const ZoomOut = /* @__PURE__ */ icon(G.MagnifyingGlassMinus, "ZoomOut");
 export const FoldVertical = /* @__PURE__ */ icon(G.ArrowsInLineVertical, "FoldVertical");
 export const UnfoldVertical = /* @__PURE__ */ icon(G.ArrowsOutLineVertical, "UnfoldVertical");
 export const FileMinus = /* @__PURE__ */ icon(G.FileMinus, "FileMinus");
+export const DeviceMobile = /* @__PURE__ */ icon(G.DeviceMobile, "DeviceMobile");
+export const DeviceTablet = /* @__PURE__ */ icon(G.DeviceTablet, "DeviceTablet");
+export const Broadcast = /* @__PURE__ */ icon(G.Broadcast, "Broadcast");
+export const BoundingBox = /* @__PURE__ */ icon(G.BoundingBox, "BoundingBox");

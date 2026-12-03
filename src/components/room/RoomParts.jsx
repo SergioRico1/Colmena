@@ -51,6 +51,10 @@ import { AddressChip, EmojiButton } from "./ComposerBits.jsx";
 import { Bot, Eye, PaperPlaneRight, Paperclip } from "../Icon.js";
 import { authorOf, continues, mentionTargets, requestHint } from "../../lib/roomView.js";
 import { listNames } from "../../lib/identity.js";
+import { CANVAS_EVENT, regionText } from "../../lib/canvasRef.js";
+import { roleVerb } from "../../lib/liveRoom.js";
+import { ClashTalk, HandoffTalk } from "./BotTalk.jsx";
+import { BoundingBox } from "../Icon.js";
 
 // Pieces shared by Sala (design/Sala.dc.html) and En directo (design/EnVivo.dc.html).
 
@@ -603,7 +607,35 @@ export function ThreadSummary({ thread, summary, bots, pressed, onClick }) {
   );
 }
 
-function BotMessage({ mission, message, bots, approvals, artifacts, steps = [], onOpenArtifact, openArtifactId, shareSlot = null, threadSlot, questionAnchor, padding = null, extraArtifacts = [], replies = null, thread = null, onReply = null, repliesOpen = false, continued = false, entering = false }) {
+const STEP_WORD = { completed: "hecho", done: "hecho", running: "trabajando", waiting: "espera", queued: "en cola", failed: "falló", blocked: "parado", paused: "en pausa" };
+const STEP_TINT = { hecho: "var(--c-ok)", trabajando: "var(--c-accent)", falló: "var(--c-error)" };
+
+/**
+ * The pills of a bot's message (design 2026-12-03): its state and role in the name line
+ * («hecho · coordina»), and on the right what you can do: «Responder» on the room's latest
+ * answer, «Aprobar» (honey: it waits for you) when that bot has a red line waiting.
+ */
+function botPills({ message, bot, step, latest, waitsFor, onReply }) {
+  const word = step ? STEP_WORD[step.status] || null : message.phase === "synthesis" ? "hecho" : null;
+  const role = roleVerb(bot?.role);
+  const text = [word, role].filter(Boolean).join(" · ");
+  const tag = text ? <span className="bm-state" style={word && STEP_TINT[word] ? { "--bm-tint": STEP_TINT[word] } : null}><i aria-hidden="true" />{text}</span> : null;
+  const approve = () => {
+    const card = document.getElementById("aprobacion-" + waitsFor.id);
+    if (!card) return;
+    card.scrollIntoView({ block: "nearest", behavior: scrollBehavior() });
+    card.querySelector("button")?.focus();
+  };
+  const acts = (latest && onReply) || waitsFor ? (
+    <span className="bm-acts">
+      {waitsFor ? <button type="button" className="bm-act needs" onClick={approve}>{"Aprobar"}</button> : null}
+      {latest && onReply ? <button type="button" className="bm-act c-hit" onClick={onReply}><MessageSquareReply size={13} aria-hidden="true" />{"Responder"}</button> : null}
+    </span>
+  ) : null;
+  return { tag, acts };
+}
+
+function BotMessage({ mission, message, bots, approvals, artifacts, steps = [], onOpenArtifact, openArtifactId, shareSlot = null, threadSlot, questionAnchor, padding = null, extraArtifacts = [], replies = null, thread = null, onReply = null, repliesOpen = false, continued = false, entering = false, latest = false, waitsFor = null }) {
   const bot = findBot(bots, message.botId || "atlas");
   const kind = message.kind || "message";
   const approval = message.approvalId ? approvals.find((a) => a.id === message.approvalId) : null;
@@ -620,9 +652,11 @@ function BotMessage({ mission, message, bots, approvals, artifacts, steps = [], 
   const fork = useFork(spoken ? placed : null);
   const plusWhere = usePlusWhere();
   const menu = isQuestion ? null : messageMenu({ message: placed, onReply: spoken ? onReply : null, fork, where: plusWhere, author: authorOf(message, bots).name });
+  const pills = isQuestion || kind === "plan" ? null : botPills({ message, bot, step: message.stepId ? steps.find((s) => s.id === message.stepId) : null, latest, waitsFor, onReply: spoken ? onReply : null });
   return (
     <MessageRow id={isQuestion && questionAnchor ? "pregunta" : undefined} messageId={message.id} drag={isQuestion || !message.text ? null : { id: message.id, text: plain(message.text), author: authorOf(message, bots).name }} entering={entering} avatar={<AuthorAvatar author={authorOf(message, bots)} size={32} state={mood === "duda" ? "wait" : "rest"} />} continued={continued} at={message.at} padding={padding} menu={menu} actions={isQuestion ? null : <><ReactTools list={reactions} toggle={react} />{spoken ? <><ReplyButton onClick={onReply} /><ListenButton text={message.text} bot={bot} compact style={{ width: "30px", height: "30px", color: "var(--c-text-2)" }} /></> : null}</>}>
-      {continued ? null : <AuthorHead author={authorOf(message, bots)} at={message.at} to={toLabel(message.to, bots)} />}
+      {continued ? null : <AuthorHead author={authorOf(message, bots)} at={message.at} to={toLabel(message.to, bots)} tag={pills?.tag || null} />}
+      {continued ? null : pills?.acts}
         {step?.tools?.length && (!message.part || message.summary) ? <ActivityLog bot={findBot(bots, message.botId)} summary={message.summary} activity={step.activity || []} tools={step.tools} bots={bots} onOpenArtifact={onOpenArtifact} /> : null}
         {isQuestion ? (
           <QuestionCard approval={approval} text={message.text} bots={bots} variant="room" />
@@ -806,7 +840,7 @@ function ActivityLine({ run, bot }) {
  * line about someone else's bot): `renderForeign(m, {continued, entering})` draws it, in its
  * place and grouped with its neighbours like any other row.
  */
-export function RoomMessages({ mission, messages, thread, bots, approvals, artifacts, steps = [], onOpenArtifact, openArtifactId, threadOpen, onToggleThread, skip, padding, days = true, showThread = true, onOpenReplies = null, openRepliesId = null, foreign = null, renderForeign = null, shareSlot = null }) {
+export function RoomMessages({ mission, messages, thread, bots, approvals, artifacts, steps = [], onOpenArtifact, openArtifactId, threadOpen, onToggleThread, skip, padding, days = true, showThread = true, onOpenReplies = null, openRepliesId = null, foreign = null, renderForeign = null, shareSlot = null, talk = null, clashes = null }) {
   const isForeign = (m) => !!(foreign && renderForeign && foreign(m));
   const repliesOf = new Map();
   for (const m of messages) if (m.replyTo && !isForeign(m)) repliesOf.set(m.replyTo, [...(repliesOf.get(m.replyTo) || []), m]);
@@ -866,9 +900,28 @@ export function RoomMessages({ mission, messages, thread, bots, approvals, artif
       </div>
     ) : null;
   };
+  // «Aprobar» on a bot's latest answer while it has a red line waiting; «Responder» on the room's latest answer.
+  const waitingOf = new Map();
+  for (const a of approvals || []) if (a.status === "pending" && a.botId && !["question", "secret"].includes(a.kind) && !waitingOf.has(a.botId)) waitingOf.set(a.botId, a);
+  const lastOfBot = new Map();
+  let latestIndex = -1;
+  visible.forEach((m, i) => {
+    if (m.role !== "assistant" || isForeign(m) || !["message", "deliverable"].includes(m.kind || "message")) return;
+    lastOfBot.set(m.botId || "atlas", i);
+    latestIndex = i;
+  });
+  // Hand-offs between bots (lib/liveRoom.js › handoffs), each in its place in time.
+  const talkQueue = [...(talk || [])];
   const out = [];
+  const flushTalk = (until) => {
+    while (talkQueue.length && (until == null || String(talkQueue[0].at || "") <= String(until || ""))) {
+      const t = talkQueue.shift();
+      out.push(<HandoffTalk key={"talk-" + t.id} item={t} bots={bots} inRoom />);
+    }
+  };
   let lastDay = null;
   visible.forEach((m, i) => {
+    if (talkQueue.length && m.at) flushTalk(m.at);
     const day = m.at ? new Date(m.at).toDateString() : lastDay;
     if (days && day && day !== lastDay) {
       out.push(<DaySeparator key={`d-${day}-${i}`} label={dayLabel(m.at)} />);
@@ -925,6 +978,8 @@ export function RoomMessages({ mission, messages, thread, bots, approvals, artif
           padding={padding}
           continued={continuedAt(i)}
           entering={isNew(m.id)}
+          latest={i === latestIndex}
+          waitsFor={lastOfBot.get(m.botId || "atlas") === i ? waitingOf.get(m.botId || "atlas") || null : null}
           {...(["message", "deliverable"].includes(m.kind || "message") ? threadProps(m) : {})}
         />
         </TurnFileLinks>
@@ -936,9 +991,12 @@ export function RoomMessages({ mission, messages, thread, bots, approvals, artif
   if (showThread && planIndex === -1 && thread.length) {
     out.push(<div key="thread" style={{ padding: "6px 0 6px 44px", display: "flex" }}>{threadButton}</div>);
   }
+  flushTalk(null);
   // The bots at work, each in the place its answer will take.
   for (const s of steps.filter((x) => x.status === "running" && !x.stalled && !x.replyTo))
     out.push(<LiveTurnCard key={"live-" + s.id} step={s} bot={findBot(bots, s.botId || "atlas")} />);
+  // Two bots changing the same file right now: said once, after who is at work.
+  for (const c of (clashes || []).filter((x) => x.live)) out.push(<ClashTalk key={"clash-" + c.path} clash={c} bots={bots} inRoom />);
   return out;
 }
 
@@ -1037,7 +1095,7 @@ const SEND_LABEL = { steer: "Reconducir", followup: "En cola", collect: "En cola
 // `shared` ({roomId, view, onTyping, onSent(result), onFiles(FileList), disabled, typingLine}): the room has
 // people. The message goes to `POST /api/rooms/:id/messages` with who «@» named (`to`, `mentions`,
 // `people`); files travel sealed, each on its own (`onFiles`); `mission` may still be null.
-export function RoomComposer({ mission, bots, memberIds, variant = "sala", typing, workingCount, onSent = null, messages = [], below = false, onJump = null, secrets = [], approvals = [], tools = null, aside = null, placeholder = null, shared = null, commands = null }) {
+export function RoomComposer({ mission, bots, memberIds, variant = "sala", typing, workingCount, onSent = null, messages = [], below = false, onJump = null, secrets = [], approvals = [], tools = null, aside = null, placeholder = null, shared = null, commands = null, think = false }) {
   const [text, setText] = useState("");
   // «/tarea», «/recordar», «/programar», «/encuesta», «/resumen» (RoomPlus.jsx): never sent as text.
   const [cmdIndex, setCmdIndex] = useState(0);
@@ -1057,6 +1115,9 @@ export function RoomComposer({ mission, bots, memberIds, variant = "sala", typin
   const pills = findMentions(text, bots).length > 0;
   const [chosen, setChosen] = useState([]);
   const toggleChosen = (key) => setChosen((list) => (list.includes(key) ? list.filter((k) => k !== key) : [...list, key]));
+  // Parts of a page picked on the live panel's «Lienzo» (LivePanel.jsx): chips that go with the
+  // message as refs the bot reads as context, with their capture as an attachment.
+  const [regions, setRegions] = useState([]);
   const { act, busy, error } = useAction();
   const inputRef = useRef(null);
   const ordered = [...memberIds.map((id) => findBot(bots, id)), ...bots.filter((b) => b.enabled !== false && !memberIds.includes(b.id))];
@@ -1085,19 +1146,23 @@ export function RoomComposer({ mission, bots, memberIds, variant = "sala", typin
     setLaunched((n) => n + 1);
     if (shared) {
       // With people: it leaves through the room (the mailbox), naming who «@» picked.
-      const who = mentions.picks, pickedRefs = mentions.refs, kept = chosen;
+      const who = mentions.picks, pickedRefs = mentions.refs, kept = chosen, keptRegions = regions;
       const targets = mentionTargets(body, who);
+      // A room with people carries no refs: a picked part goes as one line everyone can read.
+      const said = keptRegions.length ? body + "\n\n" + keptRegions.map((r) => regionText(r.body)).join("\n") : body;
       setText("");
       setChosen([]);
+      setRegions([]);
       mentions.clearRefs();
       mentions.clearPicks();
       onSent?.();
       await act(async () => {
         try {
-          shared.onSent?.(await post(`/rooms/${encodeURIComponent(shared.roomId)}/messages`, { text: body, ...targets, ...(other && working ? { mode: otherMode } : {}), ...turnBody(kept), ...(pickedRefs.length ? { refs: mentions.refsBody().refs } : {}) }));
+          shared.onSent?.(await post(`/rooms/${encodeURIComponent(shared.roomId)}/messages`, { text: said, ...targets, ...(other && working ? { mode: otherMode } : {}), ...turnBody(kept), ...(pickedRefs.length ? { refs: mentions.refsBody().refs } : {}) }));
         } catch (error) {
           setText(body);
           setChosen(kept);
+          setRegions(keptRegions);
           mentions.restoreRefs(pickedRefs);
           mentions.restorePicks(who);
           throw error;
@@ -1107,24 +1172,29 @@ export function RoomComposer({ mission, bots, memberIds, variant = "sala", typin
     }
     // Shown at once and the box is free again. If it fails it stays, marked «No se envió»
     // with Reintentar (with attachments, they go back to the box).
-    const sent = files;
+    const keptRegions = regions;
+    const shots = keptRegions.map((r) => r.image).filter(Boolean).map(({ preview: _p, ...f }) => f);
+    const sent = [...files, ...shots].slice(0, 5);
     const path = `/missions/${mission.id}`;
     const temp = showSent(path, body, sent);
-    const extra = { ...turnBody(chosen), ...mentions.refsBody() };
+    const refs = [...(mentions.refsBody().refs || []), ...keptRegions.map((r) => r.body)].slice(0, 6);
+    const extra = { ...turnBody(chosen), ...(refs.length ? { refs } : {}) };
     const picked = mentions.refs;
     setText("");
     setFiles([]);
     setChosen([]);
+    setRegions([]);
     mentions.clearRefs();
     onSent?.();
     await act(async () => {
       try {
         await post(path + "/messages", { text: body, ...(sent.length ? { attachments: sent } : {}), ...(other && working ? { mode: otherMode } : {}), ...extra });
       } catch (error) {
-        if (!sent.length && !picked.length) return failSent(path, temp, error.message);
+        if (!sent.length && !picked.length && !keptRegions.length) return failSent(path, temp, error.message);
         unshowSent(path, temp);
         setText(body);
-        setFiles(sent);
+        setFiles(files);
+        setRegions(keptRegions);
         mentions.restoreRefs(picked);
         throw error;
       }
@@ -1144,7 +1214,14 @@ export function RoomComposer({ mission, bots, memberIds, variant = "sala", typin
       requestAnimationFrame(() => { const el = inputRef.current; if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } });
     };
     window.addEventListener("colmena:quote", onQuote);
-    return () => window.removeEventListener("colmena:quote", onQuote);
+    const onRegion = (e) => {
+      if (!mission?.id || e.detail?.missionId !== mission.id || !e.detail.body) return;
+      const key = e.detail.body.source + "|" + e.detail.body.selector + "|" + Date.now();
+      setRegions((list) => [...list, { key, body: e.detail.body, image: e.detail.image || null }].slice(-3));
+      requestAnimationFrame(() => inputRef.current?.focus());
+    };
+    window.addEventListener(CANVAS_EVENT, onRegion);
+    return () => { window.removeEventListener("colmena:quote", onQuote); window.removeEventListener(CANVAS_EVENT, onRegion); };
   }, [mission?.id]);
   const addFiles = useCallback((picked) => { setFileError(null); setFiles((prev) => [...prev, ...picked].slice(0, 5)); }, []);
   const drop = useFileDrop(addFiles, setFileError, { pasteCards: true });
@@ -1262,7 +1339,7 @@ export function RoomComposer({ mission, bots, memberIds, variant = "sala", typin
               </button>
             </span>
           ))}
-          {chosenChips(chosen).map((ch) => (
+          {chosenChips(think ? chosen.filter((k) => k !== "deep") : chosen).map((ch) => (
             <span key={ch.key} className="c-pop" style={{ display: "inline-flex", alignItems: "center", gap: "4px", height: "30px", padding: "0 4px 0 10px", borderRadius: "var(--r-sm)", background: "var(--c-sunken)", border: "1px solid var(--c-line)", fontSize: "var(--t-meta)", fontWeight: 600 }}>
               {ch.label}
               <button type="button" onClick={() => setChosen((list) => list.filter((k) => k !== ch.key))} aria-label={"Quitar " + ch.label} className="c-hit" style={{ width: "24px", height: "24px", display: "grid", placeItems: "center", border: 0, borderRadius: "var(--r-xs)", background: "transparent", cursor: "pointer", color: "var(--c-text-3)" }}>
@@ -1275,6 +1352,18 @@ export function RoomComposer({ mission, bots, memberIds, variant = "sala", typin
       ) : null}
       {/* One bar (design/v4 › .cbox): who it is for · attach, emoji · the text · dictation, send. */}
       <div className="v4-cbox" style={{ position: "relative" }}>{drop.dragging && !shared ? <div aria-hidden="true" style={{ ...dropOverlay, borderRadius: "var(--r-md)" }}>Suelta aquí para adjuntar</div> : null}
+        {/* Parts picked on the canvas: inside the card, on their own row above the text. */}
+        {regions.length ? <div className="sala-regions">
+            {regions.map((r) => (
+              <span key={r.key} className="sala-region c-pop" title={r.body.selector || r.body.label}>
+                {r.image?.preview ? <img src={r.image.preview} alt="" /> : <BoundingBox size={15} aria-hidden="true" style={{ color: "var(--c-accent-ink)" }} />}
+                <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.body.label}</span>
+                <button type="button" onClick={() => setRegions((list) => list.filter((x) => x.key !== r.key))} aria-label={"Quitar la zona " + r.body.label} className="c-hit" style={{ width: "24px", height: "24px", flex: "none", display: "grid", placeItems: "center", border: 0, borderRadius: "var(--r-xs)", background: "transparent", cursor: "pointer", color: "var(--c-text-3)" }}>
+                  <X size={12} strokeWidth={2.6} aria-hidden="true" />
+                </button>
+              </span>
+            ))}
+          </div> : null}
         <AddressChip bots={addressable} current={addressed} aside={aside} shared={!!shared} onAll={() => { if (aside?.on) aside.toggle(); addressTo(null); }} onBot={(b) => { if (aside?.on) aside.toggle(); addressTo(b); }} />
         {tools && !aside ? tools : null}
         <span className="v4-csep" aria-hidden="true" />
@@ -1292,6 +1381,12 @@ export function RoomComposer({ mission, bots, memberIds, variant = "sala", typin
             onScroll={(e) => { if (mirror.current) mirror.current.scrollTop = e.currentTarget.scrollTop; }}
             style={{ position: "relative", flex: "1", minWidth: 0, resize: "none", border: "0", fontSize: "var(--t-read)", lineHeight: "1.4", padding: "5px 6px", background: "transparent", color: "var(--c-text)", fieldSizing: "content", minHeight: "32px", maxHeight: "200px", ...(pills ? { color: "transparent", caretColor: "var(--c-text)" } : {}) }} />
         </label>
+        {think ? (
+          <MenuButton label={"Piensa: " + (chosen.includes("deep") ? "a fondo" : "normal") + ". Cambiar"} menuLabel="Cuánto piensa para este mensaje" placement="top-end" className="sala-think" buttonProps={{ "data-on": chosen.includes("deep") ? "true" : "false" }}
+            items={() => [{ label: "Normal", hint: "Responde a su ritmo", radio: true, checked: !chosen.includes("deep"), onSelect: () => { if (chosen.includes("deep")) toggleChosen("deep"); } }, { label: "A fondo", hint: "Razona más antes de responder", radio: true, checked: chosen.includes("deep"), onSelect: () => { if (!chosen.includes("deep")) toggleChosen("deep"); } }]}>
+            <Brain size={15} aria-hidden="true" /><span className="sala-think-l">{"Piensa:"}</span><span>{chosen.includes("deep") ? "a fondo" : "normal"}</span><ChevronDown size={12} aria-hidden="true" />
+          </MenuButton>
+        ) : null}
         <MicButton onText={appendDictation(setText)} target={inputRef} scope={mission?.id} size={32} style={{ borderRadius: "var(--r-sm)" }} />
         {/* Always the same square: what a message does while they work is said in the line below. */}
         <button type="submit" aria-label={working ? `Enviar: ${SEND_LABEL[roomMode].toLowerCase()}` : "Enviar"} title={working ? SEND_LABEL[roomMode] + " (Intro)" : "Enviar (Intro)"} disabled={busy || !text.trim()} className="v4-send c-press">

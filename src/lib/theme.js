@@ -26,6 +26,7 @@ export const C = Object.freeze({
   mine: "var(--c-mine)",
   // the Colmena 3 paper ground (borderless white cards sit on it); v4 screens use `app`
   page: "var(--c-page)",
+  ground: "var(--c-ground)",
   // text
   text: "var(--c-text)",
   text2: "var(--c-text-2)",
