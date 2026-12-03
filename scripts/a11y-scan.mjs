@@ -18,7 +18,7 @@ const verbose = args.includes("--verbose");
 
 /** The main routes, on the records scripts/seed-qa.mjs writes. */
 export const ROUTES = [
-  ["Inicio", "/"], ["Chat", "/chat/nora?c=m-chat"], ["Sala", "/sala/m-q3"], ["Trabajo", "/trabajo"],
+  ["Inicio", "/"], ["Bandeja", "/bandeja"], ["BandejaMenciones", "/bandeja?f=menciones"], ["Chat", "/chat/nora?c=m-chat"], ["Sala", "/sala/m-q3"], ["Hilo", "/sala/m-q3?hilo=q3-1"], ["Trabajo", "/trabajo"],
   ["Rutinas", "/trabajo/rutinas"], ["Objetivos", "/trabajo/objetivos"], ["Codigo", "/codigo"], ["Equipo", "/equipo"],
   ["Bot", "/equipo/tomas"], ["Archivos", "/biblioteca"], ["Notas", "/biblioteca/notas"], ["Habilidades", "/biblioteca/habilidades"],
   ["Memoria", "/biblioteca/memoria"], ["Actividad", "/actividad"], ["Ajustes", "/ajustes"], ["AjustesIA", "/ajustes/ia"],

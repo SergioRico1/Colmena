@@ -15,7 +15,7 @@ const ROLES = ["Administrador", "Dirección", "Responsable de equipo", "Ventas",
 // Only the shortcuts that exist (Sidebar.jsx, CommandPalette.jsx, the desktop app, Layout.jsx).
 const KEYS = [
   ["Buscar o pedir", "Ctrl K"], ["Nuevo", "Ctrl N"],
-  ["Ir a Inicio … Biblioteca", "Ctrl 1 – 5"], ["Plegar la barra", "Ctrl B"],
+  ["Ir a Inicio, la Bandeja … Biblioteca", "Ctrl 1 – 6"], ["Plegar la barra", "Ctrl B"],
   ["Deshacer lo último", "Ctrl Z"], ["Modo experto", "Ctrl ⇧ E"],
   // «Pregunta rápida» is a window of the desktop app, opened from any other app.
   ...(isDesktopApp() ? [["Pregunta rápida", "Alt Espacio"]] : []), ["Buscar un ajuste", "/"],

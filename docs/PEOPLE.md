@@ -63,6 +63,17 @@ Una sala es un solo objeto para lo que antes eran dos cosas: la sala de tus bots
 - **Sin leer**: lo que escribieron las personas más lo que dijeron tus bots desde que viste la sala; `seen` lo pone a cero y manda el «visto».
 - **Bots de quien solo comparte sala contigo**: a los contactos les llega `profile` y a los del equipo `team.profile`. A quien solo coincide contigo en una sala (ni contacto ni equipo) le llega `room.bots {bots, hi, got}`: nombre, papel, color y forma. Solo se acepta de alguien con quien compartes una sala, y se guarda bajo quien firma el sobre. De esas personas no se sabe si están conectadas.
 - **Índice**: `(kind, shareId, at)` sobre `records` (sobre `meta` si la base está cifrada), creado al abrir cualquier base. Una página de una conversación larga lee solo sus filas (`Store#ordered`).
+- **«Los bots contestan en un hilo»** (`server/bot-threads.mjs`, 2026-12-02): en una sala con varios bots sus respuestas tapaban lo que escribían las personas. Con el ajuste, la respuesta de un bot a un mensaje va al hilo de ese mensaje, con todo lo que dice por el camino (plan, progreso, preguntas, entregables, relevos y la síntesis; tus respuestas a sus tarjetas se dibujan ahí, `inThread`), y en la sala queda una línea bajo el mensaje (quién contestó, cuántas respuestas, el principio de la respuesta final, los entregables y «Te necesita» en miel si algo espera). Reglas:
+  - el mensaje de una persona (tuyo, o la petición de otra persona a tu bot) es el tema y se queda en la sala; lo que lo contesta va a su hilo;
+  - un mensaje ya escrito en un hilo se contesta en ese hilo, como antes;
+  - lo que nadie pidió abre su propio tema en la sala: lo que escribe una rutina o un disparador, un seguimiento programado de un bot, una nota del bot que vigila tus apps;
+  - varios mensajes antes de que el bot llegue a ellos son un turno, contestado en el hilo del primero;
+  - el chat a solas con un bot, una conversación de incógnito y la sala propia de una rutina nunca usan hilos;
+  - lo que te necesita no se esconde: las aprobaciones siguen fijas sobre el cuadro de escribir, una pregunta en un hilo sale también en la banda de arriba, la línea del hilo se pone en miel y todo está en la Bandeja.
+  - **Dónde vive**: en una sala privada, en la sala (`rooms.botThreads`, y en la misión con la que se creó); en una sala con personas es palabra de quien la creó y va en su lista firmada (`botThreads`), como el nombre: solo el dueño lo cambia (los demás leen «Lo decide Sergio») y sale con la versión siguiente de la lista. Una Colmena anterior comprueba la firma con el campo y lo ignora; una lista sin él (un dueño cuya Colmena no lo conoce) se lee como apagado.
+  - **Por defecto**: encendido en las salas nuevas (`Rooms#create`, `Runtime#create` con `newRoomThreads`, `Peers#createGroup`, el «general» de un equipo nuevo); las de antes siguen como estaban hasta que alguien lo encienda. Una sala movida y apagada lo sugiere una vez, en neutro, a quien puede cambiarlo.
+  - **Por el buzón**: la respuesta final de tu bot viaja con `thread` = el id del mensaje que contesta (y `replyTo`, como siempre). Una Colmena que conoce los hilos la pone en ese hilo; una de antes de los hilos la ve como un mensaje que contesta a su padre. Plan, progreso y preguntas nunca viajan. En una sala con hilos, «Vera usó 4 herramientas · 12 min» deja de ser una línea de la sala (lo demás que termina, «ha parado», «no ha podido», sigue).
+  - Pruebas: `tests/room-threads.test.mjs` (dónde va cada cosa, el ajuste y su valor por defecto, la lista firmada entre dos Colmenas, la petición de otra persona y una Colmena que no conoce el ajuste).
 
 ## Bots trabajando en salas compartidas (`server/room-work.mjs`)
 El momento central del plan (`docs/PLAN-equipo-y-salas.md` §3): un compañero pide algo al bot de otro dentro de la sala, el dueño lo autoriza, el bot trabaja, y todos ven que trabaja y lo que entrega. Cada bot sigue trabajando en el ordenador de su dueño, con su cuenta de IA y sus datos. Detalle técnico en `docs/ROOMS-CONTRACT.md` › «Bots in shared rooms as built»; campos y rutas en `docs/CONTRACT.md` §18.
@@ -223,6 +234,9 @@ Las salas y los chats con personas del modo local tienen lo mismo que los canale
 - **Seguimientos de los bots** (`room_followup`): un bot apunta cuándo volver a algo y a esa hora su conversación se reanuda con su nota.
 
 No están (todavía): encargos entre personas y las reacciones de los bots vistas por los demás en una sala con personas (las reacciones entre Colmenas van por persona, no por bot).
+
+## Bandeja
+Las menciones de ti y las respuestas en los hilos en los que estás llegan también a la Bandeja (`server/inbox.mjs`, `docs/SCREENS.md` › Bandeja), cada una con un salto al mensaje exacto. Se leen de lo que llega por `posted` (`Peers#onMessage`), con la misma regla que los avisos: un hilo llama a quien lo empezó, respondió o sale nombrado; una conversación silenciada solo trae menciones. Nunca hay nada de la Colmena de otra persona: solo tu dirección, tus hilos y lo que piden a tus bots (`tests/inbox.test.mjs`, tres Colmenas sobre un buzón local).
 
 ## Pruebas
 - `tests/peers.test.mjs`: tres Colmenas reales (Sergio, Marta, Luis) sobre un buzón local: invitación de un solo uso y palabras iguales, extraños ignorados, chat directo con visto y reacciones, mensajes que esperan con la otra Colmena cerrada, grupo de tres con la lista firmada, listas falsas ignoradas, presencia y «escribiendo» sin guardar, quitar un contacto.

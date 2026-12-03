@@ -580,6 +580,8 @@ export class Rooms {
   shareSeen(shareId) {
     const room = this.ofShare(shareId);
     if (room) this.save({ ...room, seenAt: now() });
+    // A direct conversation (or the room) in view: what the Bandeja had of it is read.
+    try { this.inbox?.read({ room: room ? room.id : shareId }); } catch (error) { this.log(error.message); }
   }
 
   // ---------------------------------------------------------------- people

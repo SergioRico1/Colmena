@@ -34,8 +34,8 @@ export const routes = [
   { path: "/rutinas", screen: "RutinasV2" },
   { path: "/archivo", screen: "ArchivoV2" },
   { path: "/bienvenida", screen: "BienvenidaV2" },
-  // v1 addresses: the inbox now lives in Hoy, a request opens in Revisar.
-  { path: "/bandeja", screen: "Hoy" },
+  // A request of v1 opens in Revisar.
+  { path: "/bandeja", screen: "Bandeja" }, // one list of what is for you (server/inbox.mjs)
   { path: "/bandeja/:id/editar", screen: "Revisar" },
   { path: "/chat/:bot", screen: "Conversacion" },
   { path: "/sala/:id", screen: "Room" }, // every room, private or with people (docs/CONTRACT.md §18)

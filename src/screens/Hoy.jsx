@@ -5,7 +5,7 @@ import BotFace from "../components/BotFace.jsx";
 import Shell from "../components/v2/Shell.jsx";
 import { botAlt } from "../lib/alt.js";
 import { needsOf } from "../components/v2/needs.js";
-import { ApprovalNeed, ChoiceNeed, DelegatedNeed, ErrandNeed, GroupNeed, SnoozedNeeds, WatchNeed, recentlyDone } from "../components/v3/dia/Needs.jsx";
+import { ApprovalNeed, ChoiceNeed, DelegatedNeed, ErrandNeed, GroupNeed, WatchNeed, recentlyDone } from "../components/v3/dia/Needs.jsx";
 import NeedRows from "../components/v3/dia/NeedRows.jsx";
 import { CompletionCards } from "../components/v3/dia/Completion.jsx";
 import { needEntries } from "../components/v3/dia/needRows.js";
@@ -57,10 +57,8 @@ const capital = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const firstSentence = (t) => (t ? (String(t).match(/^[^.!?\n]+[.!?]?/) || [""])[0].replace(/[.]$/, "").trim() : "");
 const ts = (x) => Date.parse(x || 0) || 0;
 
-export default function Hoy({ query = {} }) {
+export default function Hoy() {
   const store = useStore();
-  // Links of v1 (/bandeja?aprobacion=…) open that request in Revisar.
-  useEffect(() => { if (query.aprobacion) navigate(`/revisar/${encodeURIComponent(query.aprobacion)}`, { replace: true }); }, [query.aprobacion]);
   // Hosted Colmena: a guided start left half-way (src/cloud/Setup.jsx) resumes where it was, once
   // per visit; «Ir a Colmena» there marks it finished, so it never comes back after that.
   const onboarding = store.cloud?.onboarding;
@@ -235,7 +233,9 @@ export default function Hoy({ query = {} }) {
             <div style={SEC}>
               <h2 id="need-t" style={H2}>{"Te necesitan"}</h2>
               {n ? <span style={WAIT_COUNT}>{n}</span> : null}
-              {n > 1 ? <span style={{ ...COUNT, marginLeft: "auto" }}>{"Lo más antiguo, primero"}</span> : null}
+              {n > 1 ? <span style={{ ...COUNT }}>{"· lo más antiguo, primero"}</span> : null}
+              {/* The whole list, with mentions and threads, is the Bandeja (screens/Bandeja.jsx); with more rows than fit, the button below says so instead. */}
+              {entries.length > 3 ? null : <a href="/bandeja" style={MORE} onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); navigate("/bandeja"); }}>{"Abrir la Bandeja"}</a>}
             </div>
             {!n && !settled.length ? (
               <div style={{ ...CARD, display: "flex", alignItems: "center", gap: "14px", padding: "14px 16px" }}>
@@ -246,15 +246,15 @@ export default function Hoy({ query = {} }) {
                 </span>
               </div>
             ) : null}
-            {entries.length ? <NeedRows entries={entries} card={cardOf} botOf={botOf} roomOf={(id) => { const m = (missions || []).find((x) => x.id === id); return m ? m.room || m.title || "" : ""; }} /> : null}
+            {entries.length ? <NeedRows entries={entries} card={cardOf} botOf={botOf} more={{ href: "/bandeja?f=necesita", label: `Ver las ${n} en la Bandeja` }} roomOf={(id) => { const m = (missions || []).find((x) => x.id === id); return m ? m.room || m.title || "" : ""; }} /> : null}
             {settled.length || closedAsks.length ? (
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(360px, 100%), 1fr))", gap: "12px", alignItems: "start", marginTop: "12px" }}>
                 {settled.map((d) => <ApprovalNeed key={"done" + d.approval.id} a={d.approval} bot={botOf(d.approval.botId)} mission={missions.find((m) => m.id === d.approval.missionId)} settled={d.text} />)}
                 {closedAsks.map((x) => <DelegatedNeed key={"ask" + x.id} ask={x} />)}
               </div>
             ) : null}
-            {/* What you put off with «Recordar después»: out of the count, one click away. */}
-            <SnoozedNeeds items={snoozed} bots={bots} />
+            {/* What you put off with «Recordar después» waits in the Bandeja's «Pospuestos». */}
+            {snoozed.length ? <a href="/bandeja" onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); navigate("/bandeja"); }} style={{ ...MORE, display: "inline-block", marginTop: "10px", marginLeft: 0 }}>{snoozed.length === 1 ? "1 pospuesto en la Bandeja" : `${snoozed.length} pospuestos en la Bandeja`}</a> : null}
           </section>
 
           {/* What finished while you were here: what it delivered, how long it took, «Abrir». */}

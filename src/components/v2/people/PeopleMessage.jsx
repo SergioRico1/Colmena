@@ -88,7 +88,7 @@ export function messageParts(m, botOf) {
 // The row's author is drawn as everywhere (room/Author.jsx): a person is a circle with a name; a
 // bot its shape, its name, its role and «bot de Lucía» when it is not yours. `continued`: it
 // follows another message of the same author within minutes, so no avatar or name again.
-export default function PeopleMessage({ m, dm, botOf, shared, lastSeen, inThread = false, continued = false, onMeeting = null, onOpenFile = null, onReact, onRetry, onThread, onEdit, onDelete, onError }) {
+export default function PeopleMessage({ m, dm, botOf, shared, lastSeen, inThread = false, hideReplies = false, continued = false, onMeeting = null, onOpenFile = null, onReact, onRetry, onThread, onEdit, onDelete, onError }) {
   const [picker, setPicker] = useState(false);
   const [editing, setEditing] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -171,7 +171,7 @@ export default function PeopleMessage({ m, dm, botOf, shared, lastSeen, inThread
             ))}
           </div>
         ) : null}
-        {m.replies && onThread ? (
+        {m.replies && onThread && !hideReplies ? (
           <button type="button" onClick={() => onThread(m)} aria-label={`Abrir el hilo: ${m.replies.count} respuestas`} style={{ alignSelf: "flex-start", maxWidth: "100%", display: "flex", alignItems: "center", gap: "10px", height: "32px", padding: "0 14px 0 6px", border: 0, borderRadius: "var(--r-sm)", background: "rgb(var(--c-ink-rgb) / .04)", cursor: "pointer", fontSize: "var(--t-meta)", color: "var(--c-text-3)", whiteSpace: "nowrap", overflow: "hidden" }}>
             <PeoplePile people={m.replies.people.map((p) => (p.me ? { ...p, me: true } : p))} size={24} max={3} />
             <strong style={{ fontWeight: 600, color: "var(--c-accent-ink)" }}>{m.replies.count === 1 ? "1 respuesta" : m.replies.count + " respuestas"}</strong>

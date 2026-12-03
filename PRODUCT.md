@@ -57,7 +57,7 @@ and the sidebar's six places name no people or channels.
   person's data folder; uninstalling does not delete them.
 - Works on the person's own AI account: ChatGPT, Claude (Claude Code, subscription token or API key)
   or OpenCode Go. Plan limits are real and shape behaviour (work pauses near the limit).
-- The sidebar names who you talk to: the team (or «Solo tú»), five fixed places (Inicio, Trabajo,
+- The sidebar names who you talk to: the team (or «Solo tú»), six fixed places (Inicio, Bandeja, Trabajo,
   Código, Equipo, Biblioteca) and three live groups (Salas, Bots, Personas). «Chats» is no longer
   a place; its address opens the last conversation.
 - Inicio shows what is waiting for the person («Te necesitan»), what is running and today's activity.

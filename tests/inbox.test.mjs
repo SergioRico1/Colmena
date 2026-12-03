@@ -87,8 +87,8 @@ test("«Hecho» and «Recordar después»: failed work can be marked done, a dec
   assert.equal(inbox.counts().needs, before - 1);
   assert.ok(!waitingItems(store).some((x) => x.id === "m-fail"), "the one list agrees");
   // It fails again later: it comes back.
-  store.patch("missions", "m-fail", { updatedAt: new Date(NOW + 60000).toISOString() });
-  assert.ok(waitingItems(store, NOW + 120000).some((x) => x.id === "m-fail"));
+  store.put("missions", { ...store.get("missions", "m-fail"), updatedAt: new Date(Date.now() + 60000).toISOString() });
+  assert.ok(waitingItems(store, Date.now() + 120000).some((x) => x.id === "m-fail"));
   // Put off: an approval through its own mark, anything else through the Bandeja's.
   inbox.snooze("need:approval:a-perm", later(60));
   assert.ok(store.get("approvals", "a-perm").snoozedUntil);

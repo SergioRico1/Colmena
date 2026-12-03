@@ -21,7 +21,7 @@ const one = { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap"
  * `entries`: needEntries(needsOf(store)); `card(entry)`: the full card of one of them;
  * `botOf(id)`: the bot record.
  */
-export default function NeedRows({ entries = [], card, botOf, roomOf = () => "" }) {
+export default function NeedRows({ entries = [], card, botOf, roomOf = () => "", more = null }) {
   const [open, setOpen] = useState([]); // keys of the rows whose card is open
   const [all, setAll] = useState(false);
   const toggle = useRef(null);
@@ -68,7 +68,10 @@ export default function NeedRows({ entries = [], card, botOf, roomOf = () => "" 
           );
         })}
       </ul>
-      {label ? (
+      {/* `more`: the rest is in the Bandeja (screens/Bandeja.jsx), not unfolded here a second time. */}
+      {label && more ? (
+        <a href={more.href} onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); navigate(more.href); }} className="u4-sec" style={{ ...B.secondary, alignSelf: "flex-start" }}>{more.label}</a>
+      ) : label ? (
         <button ref={toggle} type="button" aria-expanded={all ? "true" : "false"} onClick={() => setAll((v) => !v)} className="u4-sec" style={{ ...B.secondary, alignSelf: "flex-start" }}>{label}</button>
       ) : null}
     </div>

@@ -209,6 +209,63 @@ Vocabulario (`WORDS` en `src/lib/invite.js`; no se usan otras formas):
 Retirados: «Invitar a una persona», «Invitar a alguien», «Invitar a la sala», «Hablar con una persona», «Tengo una
 invitación», «Unirme a un equipo», «Reenviar», «Cancelar la invitación», «Invitar con un código».
 
+## Bandeja: todo lo que es para ti, en una lista (2026-12-02)
+
+`/bandeja` (`src/screens/Bandeja.jsx`, servidor `server/inbox.mjs`, rutas `/api/inbox*`). Es el sitio de la
+barra lateral justo debajo de Inicio (Ctrl 2; los sitios van de Ctrl 1 a Ctrl 6) y lleva **la única cuenta de
+la barra**: en miel lo que te necesita; si nada te necesita, en neutro lo que tienes sin leer.
+
+- **Qué entra**: lo que te necesita (la lista única de `server/waiting.mjs`): aprobaciones y líneas rojas,
+  preguntas de tus bots, un plan o unas propuestas, notas del bot que vigila tus apps, lo que otra persona
+  pide a tu bot (un encargo, una petición en una sala, «añade a esta persona»), lo que un compañero te pide
+  decidir de su rutina, las líneas rojas que una rutina dejó para después (con «Rutina «…»») y el trabajo
+  que se paró por un error (una tarea, una sala o una ejecución de rutina de las dos últimas semanas, y una
+  rutina que no puede ejecutarse). Además, las **menciones** de ti (en salas, grupos y mensajes directos) y
+  las **respuestas en hilos en los que estás** (los empezaste, respondiste o te nombran), también las de tus
+  bots en el hilo de un mensaje tuyo. Un hilo es una sola fila: una respuesta nueva la sube y cuenta
+  «3 respuestas nuevas».
+- **Filtros**: Todo (primero lo que te necesita, lo más antiguo primero; luego menciones e hilos, lo más nuevo
+  primero) · Te necesita · Menciones · Hilos. «Pospuestos» lista lo que pospusiste.
+- **Lista y detalle**: a la izquierda las filas (quién, qué, dónde, cuándo; un punto miel si te necesita y uno
+  neutro si no lo has leído); a la derecha el elemento elegido. Lo que te necesita se contesta ahí mismo con su
+  tarjeta de siempre (`ApprovalNeed`, `ChoiceNeed`, `WatchNeed`, `ErrandNeed`, `DelegatedNeed`); una mención o un
+  hilo se lee y se abre. Por debajo de 1024 px la lista ocupa todo e Intro lleva al mensaje.
+- **Teclado**: `j`/`k` (o ↓/↑) para moverte, Intro para ir al mensaje exacto (`?m=` en la sala o el chat; un
+  hilo se abre con `?hilo=` y el mensaje iluminado), `e` para «Hecho». Nunca mientras escribes ni con un menú
+  abierto.
+- **Hecho, leído y pospuesto**: «Hecho» quita una mención o un hilo hasta que llegue algo nuevo, y el trabajo
+  parado hasta que vuelva a fallar; lo que espera una decisión no se marca hecho (se quita al decidirlo).
+  «Recordar después» (dentro de 1 hora, mañana a las 9, el lunes) saca cualquier cosa de la lista y de todas las
+  cuentas hasta su hora: una aprobación con su `snoozedUntil` de siempre, lo demás en `inboxState`. Las dos cosas
+  se deshacen con su aviso (y con Ctrl Z). Ver un elemento lo marca leído; abrir una sala marca leído lo suyo;
+  «Marcar todo como leído» lo hace con el filtro.
+- **Rápida con miles**: cada mención o hilo está en un cajón por estado, tipo y si está leído (`shareId` =
+  «inbox:open:mention:u»), así que una página y una cuenta son un paseo por el índice (kind, shareId, at), también
+  en una base cifrada. Páginas de 50 que llegan al bajar (y «Cargar más»); las filas usan `content-visibility`.
+- **Lo que ya no se repite**: Inicio enseña las tres primeras de «Te necesitan» y «Abrir la Bandeja» / «Ver las N en
+  la Bandeja» (ya no las despliega todas ni lista los pospuestos); Actividad lleva su «Te necesitan» a la Bandeja; la
+  campana del pie de la barra es ahora «Actividad» (lo que hicieron tus bots), sin punto miel; la cuenta en miel de
+  Inicio pasó a la Bandeja. Los avisos de «Te piden que decidas» abren la Bandeja.
+- **Solo lo tuyo**: menciones de tu dirección, hilos en los que estás y peticiones a tus bots; nada de la Colmena de
+  otra persona entra nunca (`tests/inbox.test.mjs`).
+
+## Hilos en las salas: «Los bots contestan en un hilo» (2026-12-02)
+
+Reglas y protocolo en `server/bot-threads.mjs` y `docs/PEOPLE.md` › Salas. En pantalla:
+
+- **La línea del hilo** (`room/ThreadDigest.jsx`, `lib/threadDigest.js`) bajo el mensaje: las caras de quien
+  contestó, «3 respuestas», el principio de la respuesta final, hasta dos entregables como chips y, solo si algo del
+  hilo te espera, «Te necesita» en miel; si un bot sigue, «Vera trabajando» con sus puntos. Siempre una línea de 34 px:
+  la sala no se mueve cuando el hilo cambia (`node scripts/chat-shift.cjs --threads`).
+- **El hilo** (`room/RoomThread.jsx`, `?hilo=<id>`) en salas privadas y con personas: el mensaje y todo lo que cuelga de
+  él dibujado como en la sala (plan, progreso, preguntas, entregables, síntesis) junto con lo que respondieron las
+  personas. Su cuadro escribe en el hilo. Abrirlo lo marca leído en la Bandeja.
+- **Lo que te espera no se esconde**: las aprobaciones siguen fijas sobre el cuadro de escribir, una pregunta hecha en
+  un hilo sale también en la banda de arriba de la sala, la línea del hilo se pone en miel y todo está en la Bandeja.
+- **El ajuste**: «…» de la sala › «Los bots contestan en un hilo» (marcado o no). En una sala con personas lo decide
+  quien la creó: los demás lo ven desactivado con «Lo decide <nombre>». Una sala movida y con el ajuste apagado sugiere
+  una vez, en una franja neutra bajo la cabecera, «Contestar en hilos» / «Ahora no».
+
 ## Comprobación
 - `npx vite build` sin errores.
 - `node scripts/a11y-scan.mjs <url>` (servidor con datos de QA, `scripts/seed-qa.mjs`): recorre las rutas principales y avisa de

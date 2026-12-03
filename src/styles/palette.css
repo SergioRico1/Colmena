@@ -67,3 +67,30 @@
 .u4-honey:hover{background:color-mix(in oklab,var(--c-honey-soft) 88%,var(--c-text))!important}
 :is(.u4-pri,.u4-sec,.u4-ghost):disabled{opacity:.45;cursor:not-allowed}
 @media (prefers-reduced-motion:reduce){.u4-row{transition:none}}
+/* A thread's line in a room (room/ThreadDigest.jsx) and its deliverable chips. */
+.td-line{transition:background-color .12s ease}
+.td-line:hover,.td-line[aria-pressed="true"]{background:var(--c-hover)!important}
+.td-line:hover strong{text-decoration:underline;text-underline-offset:3px}
+.td-chip:hover:not(:disabled){border-color:var(--c-line-strong)!important;color:var(--c-text)!important}
+/* The Bandeja (screens/Bandeja.jsx): its rows, the one picked, and the honey mark of what needs you. */
+.bj-row{transition:background-color .1s ease}
+.bj-row:hover{background:var(--c-hover)}
+.bj-row[aria-selected="true"]{background:var(--c-selected);box-shadow:inset 0 0 0 1px var(--c-line)}
+.bj-list:focus-visible{outline:2px solid var(--c-focus);outline-offset:-2px}
+.bj-tab{transition:background-color .12s ease,color .12s ease}
+.bj-tab:hover{background:var(--c-hover)}
+.bj-tab[aria-selected="true"]{background:var(--c-selected);color:var(--c-text);box-shadow:var(--c-shadow-lift)}
+@media (prefers-reduced-motion:reduce){.td-line,.bj-row,.bj-tab{transition:none}}
+/* Below a laptop the list takes the width; a row opens its item as a sheet over it. */
+.bj-close{display:none!important}
+@media (max-width:1023.98px){
+  .bj-list{flex:1 1 auto!important;border-right:0!important}
+  .bj-detail{display:none}
+  .bj-detail[data-open="1"]{display:block;position:fixed;top:0;right:0;bottom:0;z-index:40;width:min(560px,100%);box-sizing:border-box;background:var(--c-app);box-shadow:var(--c-shadow-pop);animation:sheet .3s cubic-bezier(.2,.8,.2,1)}
+  .bj-close{display:inline-flex!important}
+}
+/* A room's header when its column narrows (a thread or a panel open beside it): the name and «…» stay. */
+@container sala (max-width:820px){.rh-pulse,.rh-count,.rh-sub{display:none!important}.rh-invite .rh-label{display:none}.td-chip>span{display:none}.td-chip{min-width:28px!important;padding:0 6px!important}}
+/* The thread panel (room/RoomThread.jsx): a deliverable's actions go under its name. */
+.rt-panel{container-type:inline-size;container-name:hilo}
+@container hilo (max-width:540px){.rt-panel .r-wrap{flex-wrap:wrap}.rt-panel .r-wrap>.r-grow{flex:1 1 calc(100% - 56px)!important}.rt-panel .r-wrap>span:last-child{margin-left:52px}.rt-panel strong{overflow-wrap:normal;word-break:normal}}

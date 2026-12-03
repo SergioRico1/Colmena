@@ -29,15 +29,15 @@ test("Nueva sala: says what is missing, starts with the coordinator, and its lim
   assert.match(src("server/room.mjs"), /bots: 6,/, "six besides the coordinator, as the sheet says");
 });
 
-test("Ctrl N, the palette and the «Nuevo» menu agree; places go Ctrl 1 to 5", () => {
+test("Ctrl N, the palette and the «Nuevo» menu agree; places go Ctrl 1 to 6 (Inicio, the Bandeja, Trabajo, Código, Equipo, Biblioteca)", () => {
   const side = src("src/components/v3/Sidebar.jsx");
   const palette = src("src/screens/CommandPalette.jsx");
   assert.match(side, /if \(k === "n"\) \{ e\.preventDefault\(\); setMenu/, "Ctrl N opens «Nuevo»");
   assert.match(palette, /label: "Nuevo…"[^\n]*kbd: inCode \? null : "Ctrl N"[^\n]*colmena:new/, "the palette's Ctrl N opens the same menu");
   assert.ok(!/label: "Nuevo chat"[^\n]*"Ctrl N"/.test(palette), "«Nuevo chat» no longer claims Ctrl N");
   assert.match(side, /export const NEW_FIRST = \["chat", "sala", "dm", "tarea", "rutina"\]/, "five first; Sala, Chat, Mensaje directo and Tarea never hidden");
-  assert.match(side, /if \(\/\^\[1-5\]\$\/\.test\(e\.key\)\)/);
-  assert.match(src("src/components/v2/settings/General.jsx"), /"Ctrl 1 – 5"/);
+  assert.match(side, /if \(\/\^\[1-6\]\$\/\.test\(e\.key\)\)/);
+  assert.match(src("src/components/v2/settings/General.jsx"), /"Ctrl 1 – 6"/);
   assert.match(palette, /navigate|go\("\/personas\/como-funciona"\)/, "the help page is in Ctrl+K");
 });
 

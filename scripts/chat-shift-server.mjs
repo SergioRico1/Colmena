@@ -69,7 +69,7 @@ turns.forEach(([q, a], i) => {
 });
 store.patch("missions", "shift", { steps: turns.map((_, i) => "followup-s" + i) });
 // A room with two bots, with the same earlier turns (alternating who answered).
-store.put("missions", { id: "shift-room", title: "Pruebas", prompt: turns[0][0], status: "completed", mode: "solo", room: "pruebas", botIds: ["nora", "tomas"], createdAt: at(40), updatedAt: at(10) });
+store.put("missions", { id: "shift-room", title: "Pruebas", prompt: turns[0][0], status: "completed", mode: "solo", room: "pruebas", botIds: ["nora", "tomas"], createdAt: at(40), updatedAt: at(10), ...(process.env.SHIFT_THREADS === "1" ? { botThreads: true } : {}) });
 turns.forEach(([q, a], i) => {
   const bot = i % 2 ? "tomas" : "nora";
   store.put("messages", { id: "ru" + i, missionId: "shift-room", role: "user", kind: "message", text: q, at: at(40 - i * 6) });

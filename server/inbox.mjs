@@ -34,7 +34,6 @@ export const FILTERS = Object.freeze(["todo", "necesita", "menciones", "hilos"])
 const KINDS = { menciones: ["mention"], hilos: ["thread"], todo: ["mention", "thread"], necesita: [] };
 const clip = (s, n) => { const t = String(s ?? "").replace(/\s+/g, " ").trim(); return t.length > n ? t.slice(0, n - 1).trimEnd() + "…" : t; };
 const first = (name) => String(name || "Alguien").trim().split(/\s+/)[0] || "Alguien";
-const stamp = (iso) => { const t = Date.parse(iso || ""); return Number.isNaN(t) ? 0 : t; };
 const bucket = (state, kind, unread = false) => `inbox:${state}:${kind}:${unread ? "u" : "r"}`;
 const roomIndex = (roomId) => "inbox:" + roomId;
 
@@ -210,9 +209,12 @@ export class Inbox {
   }
   /** One stored mention or thread as the screen gets it. */
   view(r) {
+    // One of your bots is named as it is called now (it may have been renamed since).
+    const own = r.from?.botId && !r.from.owner ? this.store.get("bots", r.from.botId) : null;
+    const from = own ? { ...r.from, name: own.name || r.from.name } : r.from || null;
     return {
-      key: r.id, type: r.kind, needs: false, unread: !!r.unread, at: r.at, title: this.titleOf(r), text: r.text || "", quote: r.quote || "",
-      from: r.from || null, where: r.where || "", href: r.href || null, count: r.count || 1, roomId: r.roomId || null, root: r.shown || r.rootId || null,
+      key: r.id, type: r.kind, needs: false, unread: !!r.unread, at: r.at, title: this.titleOf({ ...r, from }), text: r.text || "", quote: r.quote || "",
+      from, where: r.where || "", href: r.href || null, count: r.count || 1, roomId: r.roomId || null, root: r.shown || r.rootId || null,
       messageId: r.messageId || null, ...(r.snoozedUntil ? { snoozedUntil: r.snoozedUntil } : {}), source: r.kind,
       canDone: true, canSnooze: true,
     };
@@ -235,11 +237,11 @@ export class Inbox {
         const routine = routineOf(mission);
         const source = a.roomRequest || a.tool === "room_request" ? "request" : a.kind === "question" ? "question" : a.kind === "plan" ? "plan" : isExternalApproval(a) ? "redline" : "approval";
         const label = routine ? "Rutina «" + clip(routine.name || "sin nombre", 40) + "»" : null;
-        return { ...base, source, routine: label, title: clip(a.title || "Te espera", 140), text: clip(a.summary || "", 280), from: bot ? { name: bot.name, botId: bot.id } : null, href: this.approvalHref(a, mission), canSnooze: !!a.id };
+        return { ...base, room: !bot && !!mission, source, routine: label, title: clip(a.title || "Te espera", 140), text: clip(a.summary || "", 280), from: bot ? { name: bot.name, botId: bot.id } : null, href: this.approvalHref(a, mission), canSnooze: !!a.id };
       }
       case "mission": {
         const plan = x.what === "awaiting_plan";
-        return { ...base, source: plan ? "plan" : "choice", title: plan ? `El plan de «${clip(mission?.title, 60)}» espera tu OK` : `Las propuestas de «${clip(mission?.title, 60)}» están listas`, text: "", from: bot ? { name: bot.name, botId: bot.id } : null, href: mission ? (plan ? missionHref(mission) : "/debate/" + mission.id) : "/" };
+        return { ...base, room: !bot, source: plan ? "plan" : "choice", title: plan ? `El plan de «${clip(mission?.title, 60)}» espera tu OK` : `Las propuestas de «${clip(mission?.title, 60)}» están listas`, text: "", from: bot ? { name: bot.name, botId: bot.id } : null, href: mission ? (plan ? missionHref(mission) : "/debate/" + mission.id) : "/" };
       }
       case "note": {
         const n = s.get("watchNotes", x.id) || {};

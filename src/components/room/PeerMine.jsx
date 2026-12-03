@@ -20,7 +20,7 @@ const tool = { width: "30px", height: "30px", display: "grid", placeItems: "cent
 /** Whether a row of people is yours and plain (drawn here) rather than a card of its own. */
 export const isPlainMine = (m) => m?.from === "me" && !m.bot && !m.errand && !m.card && !m.file;
 
-export default function PeerMine({ m, botOf, shared, lastSeen = false, dm = false, continued = false, onReact, onRetry, onThread, onEdit, onDelete, onError }) {
+export default function PeerMine({ m, botOf, shared, lastSeen = false, dm = false, hideReplies = false, continued = false, onReact, onRetry, onThread, onEdit, onDelete, onError }) {
   const [picker, setPicker] = useState(false);
   const [editing, setEditing] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -96,7 +96,7 @@ export default function PeerMine({ m, botOf, shared, lastSeen = false, dm = fals
           ))}
         </div>
       ) : null}
-      {m.replies && onThread ? (
+      {m.replies && onThread && !hideReplies ? (
         <button type="button" onClick={() => onThread(m)} aria-label={`Abrir el hilo: ${m.replies.count} respuestas`} style={{ display: "flex", alignItems: "center", gap: "8px", height: "32px", marginTop: "6px", padding: "0 10px 0 4px", border: 0, borderRadius: "var(--r-sm)", background: "transparent", cursor: "pointer", fontSize: "var(--t-meta)", color: "var(--c-text-3)" }}>
           <PeoplePile people={m.replies.people} size={22} max={3} />
           <strong style={{ fontWeight: 600, color: "var(--c-accent-ink)" }}>{m.replies.count === 1 ? "1 respuesta" : m.replies.count + " respuestas"}</strong>

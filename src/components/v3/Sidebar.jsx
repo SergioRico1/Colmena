@@ -23,7 +23,7 @@ import { LogoMark, LOGO_FONT } from "../Logo.jsx";
 import { C, line } from "../../lib/theme.js";
 import { STATE_WORD, STATUS_WORD, conversationPath, foldBots, foldRooms, rememberConversation, rowLabel, scrollFade, sidebarModel, teamHeader, waitingLabel } from "../../lib/sidebar.js";
 import { selfName } from "../../lib/ownName.js";
-import { Bell, Books, Bot, ChatCircleText, CheckSquare, ChevronDown, CircleHelp, Code, Ellipsis, Gear, Hash, Hourglass, House, KeyRound, ListChecks, LockSimple, LogOut, MessageSquare, NotePencil, Pencil, Plug, Plus, Repeat, Search, Sidebar as SidebarIcon, Smiley, Target, UserPlus, UsersThree } from "../Icon.js";
+import { Activity, Inbox, Books, Bot, ChatCircleText, CheckSquare, ChevronDown, CircleHelp, Code, Ellipsis, Gear, Hash, Hourglass, House, KeyRound, ListChecks, LockSimple, LogOut, MessageSquare, NotePencil, Pencil, Plug, Plus, Repeat, Search, Sidebar as SidebarIcon, Smiley, Target, UserPlus, UsersThree } from "../Icon.js";
 import { MenuButton } from "../Menu.js";
 import { signOut } from "../../lib/cloud.js";
 import { Menu as MenuIcon, X } from "../Icon.js";
@@ -39,16 +39,19 @@ import { prefetchHref } from "../../lib/prefetchHref.js";
 
 // The Colmena sidebar, the same on every screen (docs/PLAN-equipo-y-salas.md; Colmena 4:
 // design/v4/colmena-v4.html › .side). Top to bottom: the window's three dots and the wordmark,
-// your team (or «Solo tú»), «Ir a…» (Ctrl K) with «Nuevo» (Ctrl N) beside it, five places
-// (Ctrl 1–5), and three live groups — Salas, Personas, Bots — that fold and remember it; at the
-// foot, you (your status, profile, Ajustes, Modo experto) and the bell (Actividad). Ctrl B folds
-// it to a rail of icons and avatars.
+// your team (or «Solo tú»), «Ir a…» (Ctrl K) with «Nuevo» (Ctrl N) beside it, six places
+// (Ctrl 1–6: Inicio, the Bandeja with the one count of what is for you, Trabajo, Código, Equipo,
+// Biblioteca), and three live groups — Salas, Personas, Bots — that fold and remember it; at the
+// foot, you (your status, profile, Ajustes, Modo experto) and Actividad. Ctrl B folds it to a
+// rail of icons and avatars.
 // Narrower windows (lib/breakpoint.js, styles/responsive.css): on a tablet the bar is always the
 // rail and «Desplegar» opens it whole over the content; on a phone it is a drawer behind a top bar
 // (menu, where you are, «Ir a…» and «Nuevo»). Neither changes the folded setting. Honey only marks what waits for you; unread is bold with a
 // neutral count. The rows come from src/lib/sidebar.js.
 export const PLACES = [
   { id: "inicio", label: "Inicio", href: "/", icon: House },
+  // Everything that is for you, in one list (screens/Bandeja.jsx): the sidebar's one count.
+  { id: "bandeja", label: "Bandeja", href: "/bandeja", icon: Inbox },
   { id: "trabajo", label: "Trabajo", href: "/trabajo", icon: ListChecks },
   { id: "codigo", label: "Código", href: "/codigo", icon: Code },
   { id: "equipo", label: "Equipo", href: "/equipo", icon: UsersThree },
@@ -272,7 +275,7 @@ export default function Sidebar({ active = "inicio" }) {
       if (k === "n") { e.preventDefault(); setMenu((v) => (v === "new" ? null : "new")); return; }
       if (k === "b") { e.preventDefault(); toggleFold(); return; }
       if (k === ",") { e.preventDefault(); navigate("/ajustes"); return; }
-      if (/^[1-5]$/.test(e.key)) { e.preventDefault(); navigate(PLACES[Number(e.key) - 1].href); }
+      if (/^[1-6]$/.test(e.key)) { e.preventDefault(); navigate(PLACES[Number(e.key) - 1].href); }
     };
     // The palette's «Nuevo chat» and old links ask for the sheet with this event.
     const onNew = (e) => { if (!document.querySelector("[data-chats-home], [data-convlist]")) setSheet(e?.detail?.kind === "sala" ? "sala" : "chat"); };
@@ -437,12 +440,15 @@ export default function Sidebar({ active = "inicio" }) {
 
   const places = PLACES.filter((p) => !store.cloud?.hidden?.includes(p.id)).map((p, i) => {
     const on = p.id === current;
-    const n = p.id === "inicio" ? model.waitingCount : 0;
+    // One count, on the Bandeja: honey while something needs you; else what is unread, neutral.
+    const honey = p.id === "bandeja" && model.waitingCount > 0;
+    const n = p.id !== "bandeja" ? 0 : honey ? model.waitingCount : store.inbox?.unread || 0;
+    const said = honey ? waitingLabel(n) : n === 1 ? "1 sin leer" : `${n} sin leer`;
     return (
-      <a key={p.id} href={p.href} aria-current={on ? "page" : undefined} aria-label={folded ? p.label + (n ? `, ${waitingLabel(n)}` : "") : undefined} title={folded ? `${p.label} (Ctrl ${i + 1})` : undefined} className={on ? undefined : "v3-hover"} style={{ ...rowLink, width: folded ? "44px" : "auto", minHeight: "32px", justifyContent: folded ? "center" : "flex-start", padding: folded ? "0" : "0 8px", ...(on ? onRow : {}) }}>
+      <a key={p.id} href={p.href} aria-current={on ? "page" : undefined} aria-label={folded ? p.label + (n ? `, ${said}` : "") : undefined} title={folded ? `${p.label} (Ctrl ${i + 1})` : undefined} className={on ? undefined : "v3-hover"} style={{ ...rowLink, width: folded ? "44px" : "auto", minHeight: "32px", justifyContent: folded ? "center" : "flex-start", padding: folded ? "0" : "0 8px", ...(on ? onRow : {}) }}>
         <p.icon size={18} active={on} style={{ flex: "none", width: "20px", color: on ? C.text : C.text3 }} />
         {folded ? null : <span style={ellipsis}>{p.label}</span>}
-        {n ? <span aria-label={folded ? undefined : waitingLabel(n)} aria-hidden={folded ? "true" : undefined} style={{ ...(folded ? { position: "absolute", top: "-4px", right: "0", boxShadow: `0 0 0 2px ${C.sidebar}` } : {}), minWidth: "20px", height: "20px", padding: "0 6px", boxSizing: "border-box", display: "grid", placeItems: "center", borderRadius: "var(--r-pill)", background: C.honey, color: C.honeyInk, font: `600 var(--t-micro)/1 ${font}`, fontVariantNumeric: "tabular-nums" }}>{n}</span> : null}
+        {n ? <span aria-label={folded ? undefined : said} aria-hidden={folded ? "true" : undefined} style={{ ...(folded ? { position: "absolute", top: "-4px", right: "0", boxShadow: `0 0 0 2px ${C.sidebar}` } : {}), minWidth: "20px", height: "20px", padding: "0 6px", boxSizing: "border-box", display: "grid", placeItems: "center", borderRadius: "var(--r-pill)", background: honey ? C.honey : C.unreadBg, color: honey ? C.honeyInk : C.unreadFg, font: `600 var(--t-micro)/1 ${font}`, fontVariantNumeric: "tabular-nums" }}>{n > 99 ? "99+" : n}</span> : null}
         {!folded && expert && !n ? <span style={{ display: "flex", gap: "3px" }}><Kbd>{"Ctrl"}</Kbd><Kbd>{String(i + 1)}</Kbd></span> : null}
       </a>
     );
@@ -598,7 +604,7 @@ export default function Sidebar({ active = "inicio" }) {
         {folded ? rail : groups}
       </div>
 
-      {/* You: your name and status (the menu), and the bell (Actividad). */}
+      {/* You: your name and status (the menu), and Actividad (what your bots did; what is for you is in the Bandeja). */}
       <div ref={meRef} style={{ position: "relative", flex: "none", alignSelf: "stretch", display: "flex", flexDirection: folded ? "column" : "row", alignItems: "center", gap: folded ? "4px" : "10px", padding: folded ? "8px 0 10px" : "10px 10px 12px", borderTop: line(), ...noDrag }}>
         <MenuButton label={`${userName}, ${myStatus}. Tu perfil y ajustes`} showTitle={false} title={folded ? `${userName} · ${myStatus}` : undefined} menuLabel="Tu perfil" items={meEntries} header={meHeader} open={menu === "me"} onOpenChange={opened("me")} placement="top-start" openStyle={{ background: C.sidebarHover }}
           className="v3-hover" style={{ flex: folded ? "none" : "1", minWidth: "0", display: "flex", alignItems: "center", justifyContent: folded ? "center" : "flex-start", gap: "10px", padding: folded ? "4px" : "5px 6px", border: "0", borderRadius: "var(--r-md)", background: current === "ajustes" ? C.sidebarHover : "transparent", color: C.text, textAlign: "left", cursor: "pointer" }}>
@@ -611,8 +617,7 @@ export default function Sidebar({ active = "inicio" }) {
           )}
         </MenuButton>
         <a href="/actividad" aria-current={current === "actividad" ? "page" : undefined} aria-label={activityLabel} title={`Actividad · ${model.summary.text}`} className="v3-hover" style={{ ...iconBtn, position: "relative", color: current === "actividad" ? C.text : C.text3, background: current === "actividad" ? C.selected : "transparent" }}>
-          <Bell size={18} active={current === "actividad"} />
-          {model.waitingCount ? <span aria-hidden="true" style={{ position: "absolute", top: "5px", right: "6px", width: "8px", height: "8px", borderRadius: "var(--r-circle)", background: C.honey, boxShadow: `0 0 0 2px ${C.sidebar}` }} /> : null}
+          <Activity size={18} active={current === "actividad"} />
         </a>
       </div>
       {sheets ? createPortal(sheets, document.body) : null}

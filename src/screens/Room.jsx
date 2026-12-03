@@ -29,7 +29,7 @@ import { useAutoPreview } from "../lib/autoPreview.js";
 import { useOpenFileRequests } from "../components/v2/chat/ChangedFiles.jsx";
 import AsidePanel, { askAsideAbout } from "../components/room/AsidePanel.jsx";
 import SelectionPopup, { quoteInto } from "../components/room/SelectionPopup.jsx";
-import { BlockerBand, StuckBand, RepliesPanel, ProgressPanel, RoomComposer, RoomMessages, ThreadPanel, typingInfo, withOrphanQuestions, OlderMessages } from "../components/room/RoomParts.jsx";
+import { BlockerBand, StuckBand, ProgressPanel, RoomComposer, RoomMessages, ThreadPanel, typingInfo, withOrphanQuestions, OlderMessages } from "../components/room/RoomParts.jsx";
 import { CatchUp, NewRoom, RulesPanel, useSince } from "../components/room/RoomExtras.jsx";
 import { BotNames, HandoffLine, OpenBot, PersonAvatar, StatusLine } from "../components/room/Author.jsx";
 import MemberPanel from "../components/room/MemberPanel.jsx";
@@ -39,7 +39,8 @@ import RoomAsks from "../components/room/RoomAsks.jsx";
 import RowBoundary from "../components/RowBoundary.jsx";
 import PeopleMessage from "../components/v2/people/PeopleMessage.jsx";
 import PeerMine, { isPlainMine } from "../components/room/PeerMine.jsx";
-import PeopleThread from "../components/v2/people/ThreadPanel.jsx";
+import RoomThread from "../components/room/RoomThread.jsx";
+import { suggestThreads, threadsMenuItem } from "../lib/botThreads.js";
 import ShareSearch from "../components/v2/people/ShareSearch.jsx";
 import { FileViewer } from "../components/v2/people/PeerFiles.jsx";
 import { LimitBanner } from "../components/v2/LimitNotice.jsx";
@@ -121,6 +122,7 @@ function Room({ id, query }) {
   const follow = useFollow(roomId);
   const scope = useRef(null);
   const scroller = useRef(null);
+  const hintAt = useRef({ room: null, show: false }); // the one-time suggestion of threads (below)
   const [membersOpen, setMembersOpen] = useMembersOpen();
   const [sheet, setSheet] = useState(null); // "invitar"
   const [renaming, setRenaming] = useState(null); // the title being typed
@@ -165,7 +167,8 @@ function Room({ id, query }) {
   const steps = useMemo(() => {
     if (!shared) return missionSteps;
     const at = new Map(tl.steps.map((s) => [s.id, s]));
-    for (const s of missionSteps) at.set(s.id, s);
+    // The live step wins, but the timeline says which message of the people its thread hangs from.
+    for (const s of missionSteps) { const page = at.get(s.id); at.set(s.id, page?.replyTo && page.replyTo !== s.replyTo ? { ...s, replyTo: page.replyTo } : s); }
     return [...at.values()];
   }, [shared, tl.steps, missionSteps]);
 
@@ -183,7 +186,8 @@ function Room({ id, query }) {
   useEffect(() => { if (browsing && !dismissed.current && !dock.tabs.some((t) => t.kind === "navegador")) dock.open(TABS.navegador); }, [!!browsing]); // eslint-disable-line react-hooks/exhaustive-deps
   const dockView = { ...dock, close: (tabId) => { if (tabId === "navegador") dismissed.current = true; dock.close(tabId); } };
   const openDoc = (artifactId) => { const tabId = "doc:" + artifactId; if (dock.isVisible(tabId)) return dock.close(tabId); dock.open({ id: tabId, kind: "doc", artifactId }); };
-  const openReplies = (msgId) => { const tabId = "respuestas:" + msgId; if (dock.isVisible(tabId)) return dock.close(tabId); dock.open({ id: tabId, kind: "respuestas", parentId: msgId }); };
+  // A message's thread opens beside the room at ?hilo= (components/room/RoomThread.jsx), private or with people.
+  const openReplies = (msgId) => navigate(`/sala/${encodeURIComponent(roomId)}` + (query?.hilo === msgId ? "" : "?hilo=" + encodeURIComponent(msgId)), { replace: !!query?.hilo });
   const openFile = (f) => dock.open({ id: "file:" + f.path, kind: "file", path: f.path, name: f.name, type: f.type });
   usePanelShortcuts(Object.entries(SHORTCUTS).map(([key, combo]) => ({ combo, run: () => dock.toggle(TABS[key]) })), !!mission);
   const workVersion = useMemo(() => steps.reduce((n, s) => n + (s.activity?.length || 0), 0) + artifacts.length + missionRows.length, [steps, artifacts, missionRows]);
@@ -241,7 +245,7 @@ function Room({ id, query }) {
     setPersonCard({ person: { ...author, ...p }, anchor });
   }, [view]);
   const plusWhere = useMemo(() => (shared && roomId ? { room: roomId } : missionId ? { mission: missionId } : null), [shared, roomId, missionId]);
-  const threadId = shared ? query?.hilo || null : null;
+  const threadId = query?.hilo || null;
   const here = `/sala/${encodeURIComponent(roomId)}`;
   const openThread = useCallback((m) => navigate(here + "?hilo=" + encodeURIComponent(m.id)), [here]);
   const closeThread = useCallback(() => navigate(here, { replace: true }), [here]);
@@ -262,7 +266,7 @@ function Room({ id, query }) {
   };
   const lastSeenMine = useMemo(() => [...rows].reverse().find((m) => m.engine === "peer" && m.from === "me" && m.seenBy?.length)?.id || null, [rows]);
   const foreign = useCallback((m) => itemType(m) !== "mission", []);
-  const renderForeign = (m, { continued }) => {
+  const renderForeign = (m, { continued, thread = null }) => {
     const type = itemType(m);
     if (type === "status") return <StatusLine key={m.id} item={m} />;
     if (type === "handoff") return <HandoffLine key={m.id} item={m} />;
@@ -271,8 +275,8 @@ function Room({ id, query }) {
     return (
       <RowBoundary key={m.id} resetKey={m.id + ":" + (m.edited || "") + ":" + (m.status || "") + ":" + (waits ? "w" : "")}>
         {/* Yours, plain: on the right in the bubble (room/PeerMine.jsx); the rest as everyone's rows. */}
-        {isPlainMine(m) ? <PeerMine m={m} botOf={botOf} shared={sameName} lastSeen={m.id === lastSeenMine} continued={continued} onReact={react} onRetry={retry} onEdit={edit} onDelete={remove} onThread={m.local || gone ? null : openThread} onError={setError} />
-          : <PeopleMessage m={m} dm={false} botOf={botOf} shared={sameName} lastSeen={m.id === lastSeenMine} continued={continued} onMeeting={tl.reload}
+        {isPlainMine(m) ? <PeerMine m={m} botOf={botOf} shared={sameName} lastSeen={m.id === lastSeenMine} continued={continued} hideReplies={!!thread} onReact={react} onRetry={retry} onEdit={edit} onDelete={remove} onThread={m.local || gone ? null : openThread} onError={setError} />
+          : <PeopleMessage m={m} dm={false} botOf={botOf} shared={sameName} lastSeen={m.id === lastSeenMine} continued={continued} hideReplies={!!thread} onMeeting={tl.reload}
             onReact={react} onRetry={retry} onEdit={edit} onDelete={remove} onThread={m.local || gone ? null : openThread} onOpenFile={setViewing} onError={setError} />}
         {/* What waits for you is decided on its one card, pinned over the composer (always in view):
             no second honey line here. A screen reader is told by the announcer and the card. */}
@@ -332,7 +336,6 @@ function Room({ id, query }) {
     if (t.kind === "archivos") return { label: "Archivos de la sala", icon: <FolderOpen {...I} />, render: () => <FilesPanel missionId={missionId} onOpen={openFile} version={workVersion} /> };
     if (t.kind === "file") return { label: t.name || t.path, icon: fileIcon(t.type), title: t.path, render: () => <FileView missionId={missionId} path={t.path} version={workVersion} /> };
     if (t.kind === "doc") { const a = artifacts.find((x) => x.id === t.artifactId); return { label: a?.title || "Entregable", icon: <FileText {...I} />, render: () => <ArtifactPanel bare artifactId={t.artifactId} bots={bots} variant="room" /> }; }
-    if (t.kind === "respuestas") return { label: "Respuestas", icon: <MessageSquareReply {...I} />, badge: rows.filter((m) => m.replyTo === t.parentId).length || null, render: () => <RepliesPanel bare mission={mission} messages={rows} steps={steps} bots={bots} parentId={t.parentId} /> };
     if (t.kind === "navegador") { const who = browsing ? findBot(bots, browsing.botId) : null; return { label: "Navegador", icon: <Globe {...I} />, render: () => <div style={{ padding: "12px 14px" }}><BrowserLive missionId={missionId} bot={who} verb={browsing?.verb || null} missionActive={mission?.status === "running"} /></div> }; }
     if (t.kind === "terminal") return { label: "Terminal", icon: <SquareTerminal {...I} />, badge: commandsOf(steps).length || null, title: "Terminal · " + comboLabel(SHORTCUTS.terminal), render: () => <TerminalPanel steps={steps} bots={bots} missionId={mission?.id || null} onOpenBrowser={() => dock.open(TABS.navegador)} /> };
     return null;
@@ -391,10 +394,28 @@ function Room({ id, query }) {
   // chip and «Línea de tiempo» the header's «ver la tarea»: not repeated here.
   const panelItem = (key, label, icon, meta = null) => ({ label, icon, checked: dock.isVisible(key), shortcut: SHORTCUTS[key], meta, onSelect: () => dock.toggle(TABS[key]) });
   const canMove = mission && !shared && !mission.conversation && !isTask(missions.find((x) => x.id === missionId) || mission);
+  // «Los bots contestan en un hilo» (server/bot-threads.mjs): yours alone, or the owner's with people.
+  const threadsOn = !!view?.botThreads;
+  const ownerName = shared ? (view?.people || EMPTY).find((p) => p.role === "owner")?.name || null : null;
+  const setThreads = async (on) => {
+    try {
+      viewRes.setData(await run(() => patch(path, { botThreads: on })));
+      reversible({ id: "threads:" + roomId, text: on ? "Los bots contestarán en un hilo" : "Los bots contestarán en la sala", undo: async () => viewRes.setData(await run(() => patch(path, { botThreads: !on }))) });
+    } catch (err) { setError(err.message); }
+  };
+  // The one-time suggestion is decided when the room opens, never in the middle of a turn: a
+  // strip that appeared while you read would push the room down (the zero-layout-shift rule).
+
+  if (view && loaded && hintAt.current.room !== roomId) hintAt.current = { room: roomId, show: suggestThreads(rows, { on: threadsOn, hint: view.threadHint || null, mine: !!view.mine && !gone }) };
+  const showHint = hintAt.current.room === roomId && hintAt.current.show && !threadsOn && !view?.threadHint;
+  const hintThreads = async (on) => {
+    try { viewRes.setData(await run(() => patch(path, on ? { botThreads: true } : { threadHint: false }))); } catch (err) { setError(err.message); }
+  };
   const menu = () => [
     { group: null, items: [
       shown?.mine && !shown?.general ? { label: "Cambiar el nombre", icon: Pencil, onSelect: () => setRenaming(title) } : null,
       mission ? { label: "Reglas de la sala", icon: Users, hint: "Qué bots están y cómo trabajan aquí", onSelect: () => dock.open(TABS.reglas) } : null,
+      view && !gone ? { icon: MessageSquareReply, ...threadsMenuItem({ on: threadsOn, mine: !!view.mine, owner: ownerName, onToggle: setThreads }) } : null,
       mission ? { label: "Archivos de la sala", icon: FolderOpen, meta: fileCount ? String(fileCount) : null, onSelect: () => dock.open(TABS.archivos) } : null,
     ] },
     { group: null, items: [
@@ -484,7 +505,7 @@ function Room({ id, query }) {
       <PlusWhere.Provider value={plusWhere}>
       <Shell active="chats" scroll={false} background="var(--c-app)">
         <div style={{ position: "relative", display: "flex", height: "100%", alignItems: "stretch" }}>
-          <main aria-label={taskTalk ? "Conversación de la tarea " + taskTalk.title : "Sala " + title} style={{ flex: "999 1 520px", minWidth: "0", height: "100%", display: "flex", flexDirection: "column" }}>
+          <main aria-label={taskTalk ? "Conversación de la tarea " + taskTalk.title : "Sala " + title} style={{ flex: "999 1 520px", minWidth: "0", height: "100%", display: "flex", flexDirection: "column", containerType: "inline-size", containerName: "sala" }}>
             <Announcer text={news} />
             {ready2 ? (
               <>
@@ -502,12 +523,12 @@ function Room({ id, query }) {
                           <button type="submit" style={{ ...outline, height: "34px", background: "var(--c-btn)", borderColor: "var(--c-text)", color: "var(--c-btn-text)" }}>{"Guardar"}</button>
                           <button type="button" onClick={() => setRenaming(null)} style={{ ...outline, height: "34px" }}>{"Cancelar"}</button>
                         </form>
-                      ) : <h1 className="r-sr-phone" style={{ margin: 0, flex: "none", maxWidth: "50%", display: "flex", alignItems: "center", gap: "6px", font: "600 var(--t-lead)/1.2 'Geist', sans-serif", letterSpacing: "-0.01em", overflow: "hidden", whiteSpace: "nowrap" }}>
+                      ) : <h1 className="r-sr-phone" style={{ margin: 0, flex: "0 1 auto", minWidth: "96px", maxWidth: "50%", display: "flex", alignItems: "center", gap: "6px", font: "600 var(--t-lead)/1.2 'Geist', sans-serif", letterSpacing: "-0.01em", overflow: "hidden", whiteSpace: "nowrap" }}>
                         {taskTalk ? null : place.private ? <LockSimple size={19} style={{ flex: "none", color: "var(--c-text-3)" }} aria-label="Privada" /> : <Hash size={19} style={{ flex: "none", color: "var(--c-text-3)" }} />}
                         <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>{taskTalk ? `Conversación de la tarea «${taskTalk.title}»` : title}</span>
                       </h1>}
                       {renaming !== null ? null : (
-                        <span className="r-hide-phone" style={{ flex: "1 1 auto", minWidth: 0, paddingLeft: "12px", borderLeft: "1px solid var(--c-line)", fontSize: "var(--t-meta)", color: "var(--c-text-3)" }}>
+                        <span className="r-hide-phone rh-sub" style={{ flex: "1 1 auto", minWidth: 0, paddingLeft: "12px", borderLeft: "1px solid var(--c-line)", fontSize: "var(--t-meta)", color: "var(--c-text-3)" }}>
                           {/* Up to two lines, the whole of it on hover and to a screen reader (it is all in the page). */}
                           <span title={subtitle} style={{ display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", lineHeight: 1.4 }}>
                             {taskTalk ? <>{"Lo que habláis tú y los bots sobre esta tarea · "}<a href={`/encargo/${encodeURIComponent(missionId)}`}>{"volver a la tarea"}</a></> : <>
@@ -520,18 +541,18 @@ function Room({ id, query }) {
                     </div>
                     <span style={{ display: "flex", alignItems: "center", gap: "4px", WebkitAppRegion: "no-drag" }}>
                       {/* The last 24 hours here, as a little comb (components/Hive.jsx › PulseComb). */}
-                      <span style={{ display: "grid", marginRight: "6px" }}><RoomPulse rows={rows} /></span>
+                      <span className="rh-pulse" style={{ display: "grid", marginRight: "6px" }}><RoomPulse rows={rows} /></span>
                       {/* A debate waiting for your choice is decided from the banner below: one action, one honey element. */}
                       {mission?.mode === "debate" && mission.status !== "awaiting_choice" ? <a href={`/debate/${missionId}`} className="v4-btn" style={{ marginRight: "6px" }}>{"Ver las propuestas"}</a> : null}
                       {/* «Invitar», where a team chat has it: beside who is here. */}
-                      {view && !gone && !guest && !taskTalk ? <button type="button" className="v4-btn" onClick={() => setSheet("invitar")} style={{ marginRight: "4px" }}><UserPlus size={16} />{"Invitar"}</button> : null}
+                      {view && !gone && !guest && !taskTalk ? <button type="button" className="v4-btn rh-invite" aria-label="Invitar" onClick={() => setSheet("invitar")} style={{ marginRight: "4px" }}><UserPlus size={16} /><span className="rh-label">{"Invitar"}</span></button> : null}
                       {/* Who is here (design/v4 › .stack): it opens «Miembros». */}
                       <button type="button" className="v4-stack" aria-label={stackLabel(panel) + ". Ver los miembros"} title="Ver los miembros" onClick={() => showMembers()}>
                         <span aria-hidden="true" style={{ display: "flex" }}>
                           {stackPeople.map((p, i) => <span key={p.address || i} style={{ marginLeft: i ? "-6px" : 0, borderRadius: "var(--r-circle)", boxShadow: "0 0 0 2px var(--c-app)" }}><PersonAvatar person={p} size={24} /></span>)}
                           {stackBots.slice(0, 3).map((b) => <span key={(b.mine ? "" : "o:" + (b.owner?.address || "")) + b.id} style={{ marginLeft: "4px", display: "grid" }}><BotFace bot={b} size={24} owner={b.mine ? null : b.owner} state={b.state === "working" || b.state === "thinking" ? "work" : "rest"} decorative alive /></span>)}
                         </span>
-                        <span aria-hidden="true" style={{ whiteSpace: "nowrap" }}>{counts}</span>
+                        <span aria-hidden="true" className="rh-count" style={{ whiteSpace: "nowrap" }}>{counts}</span>
                       </button>
                       {shared || mission ? <button type="button" className="v4-ib" aria-label="Buscar en la sala" title="Buscar en la sala" aria-pressed={searching} onClick={() => setSearching((v) => !v)}><Search size={18} /></button> : null}
                       <button type="button" className="v4-ib" aria-label={panelOpen ? "Ocultar el panel lateral" : "Ver el panel lateral"} title={panelOpen ? "Ocultar el panel lateral" : "Ver el panel lateral"} aria-pressed={panelOpen} aria-controls="sala-miembros"
@@ -543,7 +564,16 @@ function Room({ id, query }) {
                   {searching && !shared && mission ? <RoomSearch rows={rows} nameOf={nameOfRow} onClose={() => setSearching(false)} /> : null}
                 </header>
                 {/* One honey card per thing that waits: the band only says what is not already drawn below (a row of the conversation or the card over the composer). */}
-                {mission ? <BlockerBand mission={mission} pending={pending.filter((a) => a.kind === "question" && !rows.some((m) => m.approvalId === a.id))} bots={bots} /> : null}
+                {/* A question asked in a thread is still asked here: the band shows it until it is answered. */}
+                {mission ? <BlockerBand mission={mission} pending={pending.filter((a) => a.kind === "question" && !rows.some((m) => m.approvalId === a.id && !m.replyTo))} bots={bots} /> : null}
+                {showHint ? (
+                  <div role="note" className="r-wrap" style={{ flex: "none", display: "flex", alignItems: "center", gap: "8px 12px", margin: 0, padding: "8px 16px 8px 26px", background: "var(--c-sunken)", borderBottom: "1px solid var(--c-line)", fontSize: "var(--t-meta)", color: "var(--c-text-2)" }}>
+                    <MessageSquareReply size={16} aria-hidden="true" style={{ flex: "none", color: "var(--c-text-3)" }} />
+                    <span className="r-grow" style={{ flex: "1 1 280px", minWidth: 0 }}>{"Esta sala va rápida. ¿Que los bots contesten en el hilo de cada mensaje? En la sala quedará una línea con la respuesta."}</span>
+                    <button type="button" className="v4-btn" onClick={() => hintThreads(true)}>{"Contestar en hilos"}</button>
+                    <button type="button" className="u4-ghost" onClick={() => hintThreads(false)} style={{ height: "32px", padding: "0 10px", border: 0, borderRadius: "var(--r-sm)", background: "transparent", color: "var(--c-text-2)", fontSize: "var(--t-meta)", cursor: "pointer" }}>{"Ahora no"}</button>
+                  </div>
+                ) : null}
                 {mission ? <StuckBand mission={mission} bots={bots} /> : null}
                 {shared && relay !== "online" ? (
                   <p role="status" style={{ flex: "none", margin: 0, padding: "10px 26px", background: "var(--c-chip)", color: "var(--c-text-2)", fontSize: "var(--t-ui)" }}>
@@ -570,7 +600,7 @@ function Room({ id, query }) {
                           </div>
                         );
                       })() : null}
-                      <RoomMessages mission={mission} messages={rows} thread={thread} bots={bots} approvals={approvals} artifacts={artifacts} steps={steps} onOpenArtifact={openDoc} openArtifactId={null} showThread={false} onOpenReplies={mission ? openReplies : null}
+                      <RoomMessages mission={mission} messages={rows} thread={thread} bots={bots} approvals={approvals} artifacts={artifacts} steps={steps} onOpenArtifact={openDoc} openArtifactId={null} showThread={false} onOpenReplies={mission ? openReplies : null} openRepliesId={threadId}
                         foreign={shared ? foreign : null} renderForeign={shared ? renderForeign : null} shareSlot={shared && !gone ? shareSlot : null} />
                       {/* A visible end when the sala finishes while you are here (lib/completion.js). */}
                       {mission ? <CompletionNote missionId={missionId} /> : null}
@@ -587,7 +617,7 @@ function Room({ id, query }) {
                     {shared && view?.requests?.length ? <RoomAddRequests roomId={roomId} title={title} requests={view.requests} onDecided={refreshView} /> : null}
                     {shared ? <RoomAsks roomId={roomId} asks={asks} onDecided={refreshView} /> : null}
                     <RoomComposer mission={mission} bots={bots} memberIds={shared ? myBots.map((b) => b.id) : memberIds} typing={typing} messages={missionRows} below={follow.below} onJump={follow.toEnd} onSent={follow.toEnd}
-                      secrets={pending.filter((a) => a.kind === "secret")} approvals={pending.filter((a) => a.kind !== "secret" && a.kind !== "question" && !rows.some((m) => m.approvalId === a.id))}
+                      secrets={pending.filter((a) => a.kind === "secret")} approvals={pending.filter((a) => a.kind !== "secret" && a.kind !== "question" && !rows.some((m) => m.approvalId === a.id && !m.replyTo))}
                       aside={audience} commands={commands}
                       shared={shared ? { roomId, view: guest ? { ...view, bots: [] } : view, onTyping: tl.typingNow, onSent: () => { tl.reload(); follow.toEnd(); }, onFiles: gone ? null : attach, disabled: gone || !view, above } : null}
                       placeholder={gone ? "Ya no estás en esta sala" : shared ? `Mensaje en #${title} · @ para nombrar a una persona o a un bot` : `Mensaje en #${title} · @ para pedir algo a un bot`} />
@@ -606,8 +636,10 @@ function Room({ id, query }) {
           {personCard ? <PersonQuickCard person={personCard.person} anchor={personCard.anchor} onClose={() => setPersonCard(null)} /> : null}
           {askBots.length ? <AskBotHere roomKey={roomId || missionId} bots={askBots} send={askBot} /> : null}
           {sheet === "invitar" && shown ? <InviteSheet context={{ kind: "room", room: shown }} onClose={() => setSheet(null)} onChanged={refreshView} /> : null}
-          {threadId && view ? <PeopleThread key={threadId} shareId={shareId} rootId={threadId} dm={false} botOf={botOf} shared={sameName} revealId={query?.m || null} onClose={closeThread} onDelete={remove} onError={setError}
-            composer={{ others, mentionable: guest ? EMPTY : mentionable, mineEnabled: guest ? EMPTY : bots.filter((b) => b.enabled !== false), me: peers?.me?.address || null, disabled: gone, onTyping: tl.typingNow }} /> : null}
+          {threadId && (view || mission) ? <RoomThread key={threadId} roomId={roomId} rootId={threadId} rows={rows} steps={steps} approvals={approvals} artifacts={artifacts} bots={bots} mission={mission} shareId={shareId} title={title} revealId={query?.m || null}
+            onOpenArtifact={openDoc} onClose={closeThread} onSent={() => { if (shared) tl.reload(); }}
+            people={shared ? { botOf, shared: sameName, onDelete: remove, onError: setError } : null}
+            composer={shared ? { others, mentionable: guest ? EMPTY : mentionable, mineEnabled: guest ? EMPTY : bots.filter((b) => b.enabled !== false), me: peers?.me?.address || null, disabled: gone, onTyping: tl.typingNow } : null} /> : null}
         </div>
       </Shell>
       </PlusWhere.Provider>

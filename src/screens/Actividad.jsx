@@ -119,7 +119,7 @@ export default function Actividad() {
 
   // The day in numbers.
   const firstExpiry = asks.map((a) => a.expiresAt).filter(Boolean).sort()[0];
-  const waitNote = firstExpiry ? `caduca ${new Date(firstExpiry).toDateString() === new Date().toDateString() ? "hoy" : new Date(firstExpiry).toLocaleDateString("es-ES", { weekday: "long" })} ${time(firstExpiry)}` : waiting ? "lo más antiguo, primero en Inicio" : "nada pendiente";
+  const waitNote = firstExpiry ? `caduca ${new Date(firstExpiry).toDateString() === new Date().toDateString() ? "hoy" : new Date(firstExpiry).toLocaleDateString("es-ES", { weekday: "long" })} ${time(firstExpiry)}` : waiting ? "lo más antiguo, primero, en la Bandeja" : "nada pendiente";
   const todayRows = rows.filter((r) => ts(r.at) >= startOf("hoy"));
   const doneToday = todayRows.filter((r) => r.s === "ok");
   const tasksToday = new Set(doneToday.map((r) => r.missionId)).size;
@@ -127,7 +127,7 @@ export default function Actividad() {
   const month = expert
     ? { label: "Este mes", value: formatTokens(usage.monthTokens || 0) + " tk", note: usage.limitTokens ? `de ${formatTokens(usage.limitTokens)} de límite · ${usage.percent} %` : "sin límite de gasto" }
     : { label: "Este mes", value: usage.limitTokens ? `${usage.percent} %` : formatTokens(usage.monthTokens || 0) + " tokens", note: usage.limitTokens ? "del límite del mes" : "sin límite de gasto" };
-  const waitStat = { label: "Te necesitan", value: String(waiting), note: waitNote, honey: waiting > 0, href: "/" };
+  const waitStat = { label: "Te necesitan", value: String(waiting), note: waitNote, honey: waiting > 0, href: "/bandeja?f=necesita" };
   const total = today?.total || {};
   const stats = expert ? [
     { label: "Pasos hoy", value: String(todayRows.length), note: `${todayRows.filter((r) => r.s === "err").length} errores · ${todayRows.filter((r) => r.s === "unk").length} sin confirmar` },

@@ -27,12 +27,16 @@ const label = flag("label", "run");
 const W = Number(flag("w", 1280)), H = Number(flag("h", 860));
 const theme = flag("theme", "light");
 const shots = args.includes("--shots");
-const room = args.includes("--room"); // the same turn in a room with two bots
+const room = args.includes("--room") || args.includes("--threads"); // the same turn in a room with two bots
+// --threads: that room answers in threads (server/bot-threads.mjs): the answer goes into the
+// thread of your message and the room keeps one line under it (room/ThreadDigest.jsx), whose
+// height is recorded too.
+const threads = args.includes("--threads");
 const out = path.join(__dirname, "..", ".local", "shots", "chat-ux");
 mkdirSync(out, { recursive: true });
 
 function startServer() {
-  const child = spawn(process.execPath, [path.join(__dirname, "chat-shift-server.mjs")], { cwd: path.join(__dirname, ".."), stdio: ["pipe", "pipe", "inherit"] });
+  const child = spawn(process.execPath, [path.join(__dirname, "chat-shift-server.mjs")], { cwd: path.join(__dirname, ".."), stdio: ["pipe", "pipe", "inherit"], env: { ...process.env, ...(threads ? { SHIFT_THREADS: "1" } : {}) } });
   return new Promise((resolve, reject) => {
     let buffer = "";
     const timer = setTimeout(() => reject(Error("El servidor no arrancó a tiempo.")), 60000);
@@ -48,7 +52,7 @@ function startServer() {
 }
 
 /* Runs in the page: records a sample on every frame until stopped. */
-function recorder() {
+function recorder(threads = false) {
   const w = window;
   w.__shift = { samples: [], cls: [], on: true };
   new PerformanceObserver((list) => {
@@ -81,17 +85,20 @@ function recorder() {
       if (r && own && first) msgs[id] = { top: own.top, rel: own.top - first.top, h: r.height };
     }
     // A 1:1 chat marks its rows (data-kind); a room's live row is [data-live-turn].
-    const nowRow = document.querySelector('[data-kind="now"]') || document.querySelector(".v4-row[data-live-turn]");
+    const digests = [...document.querySelectorAll("[data-thread-digest]")];
+    const digest = threads ? digests[digests.length - 1] || null : null;
+    const nowRow = threads ? (digest && /trabajando/.test(digest.textContent) ? digest : null) : document.querySelector('[data-kind="now"]') || document.querySelector(".v4-row[data-live-turn]");
     const answers = [...document.querySelectorAll('[data-kind="answer"], .v4-row[data-message-id]:not([data-live-turn])')];
     const last = answers[answers.length - 1];
-    const fresh = last && !earlier.includes(last.getAttribute("data-message-id") || last.querySelector("[data-message-id]")?.getAttribute("data-message-id")) ? last : null;
-    const slotRow = nowRow || fresh;
+    const fresh = threads ? (digest && /respuesta/.test(digest.textContent) && !/trabajando/.test(digest.textContent) ? digest : null) : last && !earlier.includes(last.getAttribute("data-message-id") || last.querySelector("[data-message-id]")?.getAttribute("data-message-id")) ? last : null;
+    const slotRow = threads ? null : nowRow || fresh;
     const face = slotRow?.querySelector("svg, img, canvas, [data-face]")?.getBoundingClientRect();
     const text = textStart(slotRow);
     const scroller = document.querySelector('[role="log"]')?.parentElement;
     w.__shift.samples.push({
       t: performance.now(),
-      phase: nowRow ? (nowRow.querySelector("[data-live-text]") || /Sí:/.test(nowRow.textContent) ? "writing" : "thinking") : fresh ? "done" : "idle",
+      phase: threads ? (nowRow ? "thinking" : fresh ? "done" : "idle") : nowRow ? (nowRow.querySelector("[data-live-text]") || /Sí:/.test(nowRow.textContent) ? "writing" : "thinking") : fresh ? "done" : "idle",
+      digestH: digest ? Math.round(digest.getBoundingClientRect().height * 10) / 10 : null,
       composer: fr ? { top: fr.top, h: fr.height } : null,
       msgs,
       slot: slotRow ? { textX: text?.x ?? null, textDy: text && face ? Math.round(text.y - face.top) : null, h: Math.round(slotRow.getBoundingClientRect().height) } : null,
@@ -131,6 +138,7 @@ function summarize(samples, cls, earlier) {
     cls: r1(cls.reduce((n, e) => n + e.value, 0) * 1000) / 1000,
     clsNoInput: r1(cls.filter((e) => !e.input).reduce((n, e) => n + e.value, 0) * 1000) / 1000,
     shiftsNoInput: cls.filter((e) => !e.input).length,
+    shiftSources: cls.filter((e) => !e.input).map((e) => ({ value: Math.round(e.value * 1e5) / 1e5, nodes: e.nodes })),
     earlierMovePx: r1(relMax),
     earlierHeightPx: r1(hMax),
     downwardJumpPx: r1(down),
@@ -141,6 +149,8 @@ function summarize(samples, cls, earlier) {
     slotTextDySpreadPx: dys.length ? Math.max(...dys) - Math.min(...dys) : null,
     slot,
     phases: [...new Set(samples.map((s) => s.phase))],
+    // The thread's line in the room: one height from the moment it shows to the end.
+    digestHeights: [...new Set(samples.map((s) => s.digestH).filter((h) => h != null))],
   };
 }
 
@@ -164,7 +174,7 @@ async function main() {
     // 1 · At the end: type, send, and watch the whole turn.
     await box.click();
     await box.type("¿Tengo algo pendiente?", { delay: 15 });
-    await page.evaluate(recorder);
+    await page.evaluate(recorder, threads);
     await page.keyboard.press("Enter");
     const deadline = Date.now() + 30000;
     let seen = { thinking: false, writing: false };
@@ -190,7 +200,7 @@ async function main() {
     if (room) {
       result.room = summarize(pinned.samples, pinned.cls, pinned.earlier);
       result.errors = errors;
-      const file = path.join(out, `shift-${label}-room-${W}-${theme}.json`);
+      const file = path.join(out, `shift-${label}-${threads ? "threads" : "room"}-${W}-${theme}.json`);
       writeFileSync(file, JSON.stringify(result, null, 2));
       console.log(JSON.stringify(result, null, 2));
       return;
@@ -219,7 +229,7 @@ async function main() {
     await page.waitForSelector('[data-kind="now"]', { timeout: 10000 });
     await page.evaluate(() => { const s = document.querySelector('[role="log"]').parentElement; s.scrollTop = Math.max(0, s.scrollTop - 260); });
     await page.waitForTimeout(250);
-    await page.evaluate(recorder);
+    await page.evaluate(recorder, threads);
     await shot("reading-up");
     const until = Date.now() + 30000;
     while (Date.now() < until) {

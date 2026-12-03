@@ -45,6 +45,8 @@ import ChangedFiles, { TurnFileLinks } from "../v2/chat/ChangedFiles.jsx";
 import { workFileUrl } from "../../lib/dragOut.js";
 import ChatBlock from "../blocks/ChatBlock.jsx";
 import { AuthorAvatar, AuthorHead } from "./Author.jsx";
+import ThreadDigest from "./ThreadDigest.jsx";
+import { threadInfo } from "../../lib/threadDigest.js";
 import { AddressChip, EmojiButton } from "./ComposerBits.jsx";
 import { Bot, Eye, PaperPlaneRight, Paperclip } from "../Icon.js";
 import { authorOf, continues, mentionTargets, requestHint } from "../../lib/roomView.js";
@@ -284,8 +286,12 @@ function useFork(message) {
   };
 }
 
-/** «3 respuestas · 10:42» under a message that has a thread. */
-function RepliesLink({ replies, bots, onOpen, pressed }) {
+/**
+ * «3 respuestas · 10:42» under a message that has a thread; with `thread` (lib/threadDigest.js)
+ * the thread's one line: who answered, a preview, deliverables and «Te necesita».
+ */
+function RepliesLink({ replies, thread = null, bots, onOpen, pressed, onOpenArtifact = null, align = "start" }) {
+  if (thread) return <ThreadDigest info={thread} bots={bots} onOpen={onOpen} pressed={pressed} onOpenArtifact={onOpenArtifact} align={align} />;
   if (!replies?.length) return null;
   const last = replies[replies.length - 1];
   const who = [...new Set(replies.map((r) => (r.role === "user" ? "user" : r.botId || "atlas")))].slice(0, 3);
@@ -357,7 +363,7 @@ function RoutedLine({ message, bots }) {
   return <span title={routed.why || undefined} style={style}>{`Para ${who} · ${how}`}</span>;
 }
 
-export function UserMessage({ message, padding = null, replies = null, bots = [], onReply = null, repliesOpen = false, continued = false, entering = false, receipt = null, seen = false }) {
+export function UserMessage({ message, padding = null, replies = null, thread = null, onOpenArtifact = null, bots = [], onReply = null, repliesOpen = false, continued = false, entering = false, receipt = null, seen = false }) {
   const [reactions, react] = useReactions(message);
   const resend = useResend(message);
   // In a room with people a row of the sala can be someone else's words: their round avatar and
@@ -386,7 +392,7 @@ export function UserMessage({ message, padding = null, replies = null, bots = []
         {message.failed ? <FailedLine error={message.failed} onRetry={resend.retry} onDiscard={resend.discard} /> : null}
         {(message.attachments || []).map((f, i) => <FileChip key={i} file={f} dragUrl={message.missionId && f?.name ? workFileUrl(message.missionId, f.name) : null} />)}
         <ReactionRow list={shown} toggle={react} bots={bots} id={message.id} />
-        <RepliesLink replies={replies} bots={bots} onOpen={onReply} pressed={repliesOpen} />
+        <RepliesLink replies={replies} thread={thread} bots={bots} onOpen={onReply} pressed={repliesOpen} onOpenArtifact={onOpenArtifact} align="end" />
       </>
     );
     return (
@@ -407,7 +413,7 @@ export function UserMessage({ message, padding = null, replies = null, bots = []
       {message.failed ? <FailedLine error={message.failed} onRetry={resend.retry} onDiscard={resend.discard} /> : null}
       {(message.attachments || []).map((f, i) => <FileChip key={i} file={f} dragUrl={message.missionId && f?.name ? workFileUrl(message.missionId, f.name) : null} />)}
       <ReactionRow list={reactions} toggle={react} bots={bots} id={message.id} />
-      <RepliesLink replies={replies} bots={bots} onOpen={onReply} pressed={repliesOpen} />
+      <RepliesLink replies={replies} thread={thread} bots={bots} onOpen={onReply} pressed={repliesOpen} onOpenArtifact={onOpenArtifact} />
     </MessageRow>
   );
 }
@@ -597,7 +603,7 @@ export function ThreadSummary({ thread, summary, bots, pressed, onClick }) {
   );
 }
 
-function BotMessage({ mission, message, bots, approvals, artifacts, steps = [], onOpenArtifact, openArtifactId, shareSlot = null, threadSlot, questionAnchor, padding = null, extraArtifacts = [], replies = null, onReply = null, repliesOpen = false, continued = false, entering = false }) {
+function BotMessage({ mission, message, bots, approvals, artifacts, steps = [], onOpenArtifact, openArtifactId, shareSlot = null, threadSlot, questionAnchor, padding = null, extraArtifacts = [], replies = null, thread = null, onReply = null, repliesOpen = false, continued = false, entering = false }) {
   const bot = findBot(bots, message.botId || "atlas");
   const kind = message.kind || "message";
   const approval = message.approvalId ? approvals.find((a) => a.id === message.approvalId) : null;
@@ -633,7 +639,7 @@ function BotMessage({ mission, message, bots, approvals, artifacts, steps = [], 
         })}
         <ReactionRow list={reactions} toggle={react} bots={bots} id={message.id} explain={explain} />
         <TravelLine peer={message.peer} />
-        <RepliesLink replies={replies} bots={bots} onOpen={onReply} pressed={repliesOpen} />
+        <RepliesLink replies={replies} thread={thread} bots={bots} onOpen={onReply} pressed={repliesOpen} onOpenArtifact={onOpenArtifact} />
         {threadSlot}
     </MessageRow>
   );
@@ -821,7 +827,18 @@ export function RoomMessages({ mission, messages, thread, bots, approvals, artif
   // Receipts of what you write while they work (lib/receipts.js).
   const working = ["running", "planning", "queued"].includes(mission?.status);
   const held = (approvals || []).some((a) => a.status === "pending" && !["question", "secret"].includes(a.kind));
-  const threadProps = (m) => (onOpenReplies && m.id ? { replies: repliesOf.get(m.id) || null, onReply: () => onOpenReplies(m.id), repliesOpen: openRepliesId === m.id } : {});
+  // A message's thread: its line in the room says who answered, what, and whether it needs you.
+  const stepsOf = new Map();
+  for (const s of steps) if (s.replyTo) stepsOf.set(s.replyTo, [...(stepsOf.get(s.replyTo) || []), s]);
+  const infoOf = (m) => {
+    const replies = repliesOf.get(m.id) || [];
+    const own = stepsOf.get(m.id) || [];
+    const peer = m.peer?.replies || (isForeign(m) ? m.replies : null);
+    if (!replies.length && !own.length && !peer) return null;
+    const info = threadInfo({ replies, steps: own, approvals: approvals || [], artifacts: artifacts || [], peerCount: peer?.count || 0, peerLast: peer?.lastAt || null });
+    return info.count || info.working.length || info.needs ? info : null;
+  };
+  const threadProps = (m) => (onOpenReplies && m.id ? { replies: repliesOf.get(m.id) || null, thread: infoOf(m), onOpenArtifact, onReply: () => onOpenReplies(m.id), repliesOpen: openRepliesId === m.id } : {});
   const planIndex = (() => {
     for (let i = visible.length - 1; i >= 0; i--) if (visible[i].kind === "plan") return i;
     return -1;
@@ -857,7 +874,13 @@ export function RoomMessages({ mission, messages, thread, bots, approvals, artif
       out.push(<DaySeparator key={`d-${day}-${i}`} label={dayLabel(m.at)} />);
       lastDay = day;
     }
-    if (isForeign(m)) out.push(renderForeign(m, { continued: continuedAt(i), entering: isNew(m.id) }));
+    if (isForeign(m)) {
+      // Another person's message your bots answer in its thread: its line says so (and replaces
+      // the plain reply count of the conversation, so there is one line, not two).
+      const info = onOpenReplies && (repliesOf.has(m.id) || stepsOf.has(m.id)) ? infoOf(m) : null;
+      out.push(renderForeign(m, { continued: continuedAt(i), entering: isNew(m.id), thread: info }));
+      if (info) out.push(<div key={"td-" + m.id} style={{ padding: "0 0 4px 44px", display: "flex" }}><ThreadDigest info={info} bots={bots} onOpen={() => onOpenReplies(m.id)} pressed={openRepliesId === m.id} onOpenArtifact={onOpenArtifact} /></div>);
+    }
     else if (m.role === "user") out.push(<UserMessage key={m.id || i} message={m} padding={padding} bots={bots} continued={continuedAt(i)} entering={isNew(m.id) && !m.settled} receipt={receiptKey(receiptOf(m, { steps, working, held }))} {...threadProps(m)} />);
     else if (m.kind === "guard" || m.kind === "fork") out.push(<GuardLine key={m.id || i} message={m} entering={isNew(m.id)} />);
     else if (m.kind === "secret") out.push(<SecretLine key={m.id || i} message={m} approval={approvals.find((a) => a.id === m.approvalId)} bots={bots} />);
