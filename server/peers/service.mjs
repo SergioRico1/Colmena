@@ -307,6 +307,7 @@ export class Peers extends EventEmitter {
       muted: !!s.muted, archived: !!s.hidden,
       // A room of a team, and whether it is the one with everyone (teams.mjs).
       ...(s.teamId ? { teamId: s.teamId } : {}), ...(s.general ? { general: true } : {}),
+      ...(s.botThreads ? { botThreads: true } : {}),
     };
   }
   stateView() {
@@ -622,7 +623,10 @@ export class Peers extends EventEmitter {
       id: s.id, kind: "group", title: s.title, owner: s.owner, version: s.version, members: s.members.map((m) => ({ id: m.id, role: m.role, box: m.id === this.address ? this.identity.box.pub : this.contact(m.id)?.box, name: m.id === this.address ? this.myName() : this.contact(m.id)?.name })),
       // A room of a team says which (and whether it is the one with everyone): extra fields an
       // older Colmena verifies with the rest and does not keep.
-      ...(s.teamId ? { teamId: s.teamId } : {}), ...(s.general ? { general: true } : {}), ...(changes || {}),
+      ...(s.teamId ? { teamId: s.teamId } : {}), ...(s.general ? { general: true } : {}),
+      // «Los bots contestan en un hilo» (server/bot-threads.mjs): the room's setting, the owner's
+      // word. Another extra field: an older Colmena verifies it with the rest and ignores it.
+      ...(typeof s.botThreads === "boolean" ? { botThreads: s.botThreads } : {}), ...(changes || {}),
     };
     return s.owner === this.address ? { ...r, sig: signBytes(this.identity.sign, canonical(r)) } : r;
   }
@@ -650,6 +654,19 @@ export class Peers extends EventEmitter {
     this.sendRoster(next);
     return this.shareView(next);
   }
+  /**
+   * «Los bots contestan en un hilo» for a group of yours (its owner's word, as its name): the
+   * new roster goes to everyone. «general» too: it is the team's room, but this is no list.
+   */
+  setGroupThreads(shareId, on) {
+    const s = this.share(shareId);
+    if (s.kind !== "group" || s.owner !== this.address) throw new PeerError("Solo quien creó la sala puede cambiar esto.", 403);
+    if (s.leftAt || s.removedAt) throw new PeerError("Esta conversación ya está cerrada.", 409);
+    if (s.botThreads === !!on) return this.shareView(s);
+    const next = this.store.patch("peerShares", shareId, { botThreads: !!on, version: s.version + 1 });
+    this.sendRoster(next);
+    return this.shareView(next);
+  }
   /** «Miembro» or «Invitado» (a guest writes and reads; their messages never wake bots). */
   setRole(shareId, memberId, role) {
     const s = this.ownGroup(shareId);
@@ -673,7 +690,7 @@ export class Peers extends EventEmitter {
    * contacts). `id`: the room it is the conversation of (server/room.mjs: a room and its share
    * have the same id); such a room, or one of a team, may start with you alone.
    */
-  createGroup(title, memberIds, { teamId = null, id = null } = {}) {
+  createGroup(title, memberIds, { teamId = null, id = null, botThreads = true } = {}) {
     this.requireRelay();
     const name = clip(title, PEER_LIMITS.title);
     if (!name) throw new PeerError("Ponle un nombre a la conversación.");
@@ -686,6 +703,8 @@ export class Peers extends EventEmitter {
     const s = this.store.put("peerShares", {
       id: id || randomUUID(), kind: "group", title: name, owner: this.address, version: 1, createdAt: now(), lastAt: now(), unread: 0,
       members: [{ id: this.address, role: "owner" }, ...ids.map((id) => ({ id, role: "member" }))], ...(teamId ? { teamId } : {}),
+      // A new room: its bots answer in threads unless whoever made it says otherwise.
+      botThreads: !!botThreads,
     });
     for (const id of ids) this.enqueue(id, { type: "share", share: this.roster(s) });
     void this.flushOutbox();
@@ -1163,6 +1182,9 @@ export class Peers extends EventEmitter {
       members: members.filter((m) => isAddress(m.id)).map((m) => ({ id: m.id, role: m.id === c.id ? "owner" : m.role === "guest" ? "guest" : "member" })),
       // A room of one of your teams: kept only if that team says so (teams.mjs).
       ...(this.teams?.tieOf(roster) || {}),
+      // How the room's bots answer, as its owner says (server/bot-threads.mjs); an owner whose
+      // Colmena does not know it says nothing, and the room keeps the answers in the room.
+      botThreads: roster.botThreads === true,
       // The roster we may have been waiting for is here (newerRoster).
       wantVersion: null, heldUntil: null, newerFrom: null,
     };

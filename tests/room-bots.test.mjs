@@ -139,7 +139,7 @@ async function friends(a, b) {
 /** A room of `owner` with Vera and `guests` in it. */
 async function sharedRoom(owner, guests, title = "Informe Q3") {
   const list = Array.isArray(guests) ? guests : [guests];
-  const room = owner.rooms.create({ title, botIds: ["vera"] });
+  const room = owner.rooms.create({ botThreads: false, title, botIds: ["vera"] });
   for (const g of list) await owner.rooms.invite(room.id, { address: addr(g) });
   for (const g of list) await until(() => g.rooms?.resolveRoom(room.id) || (!g.rooms && g.store.get("peerShares", room.id)), g.name + " ve la sala");
   return owner.rooms.detail(room.id);
@@ -703,7 +703,7 @@ test("routines and incognito conversations never say anything to a room's people
 test("a Colmena from before requests: its mention is answered without tools, and it sees only final answers", async (t) => {
   const [sergio, marta] = await world(t, ["Sergio Rico", "Marta Ruiz"], { old: ["Marta Ruiz"] });
   await friends(sergio, marta);
-  const room = sergio.rooms.create({ title: "Informe Q3", botIds: ["vera"] });
+  const room = sergio.rooms.create({ botThreads: false, title: "Informe Q3", botIds: ["vera"] });
   await sergio.rooms.invite(room.id, { address: addr(marta) });
   await until(() => marta.store.get("peerShares", room.id), "Marta ve el grupo");
   // Her client names the bot as it always did (a picked mention), without `req`: Sergio's default

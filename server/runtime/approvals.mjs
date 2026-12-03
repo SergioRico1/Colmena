@@ -58,7 +58,7 @@ export class ApprovalMethods {
       if (waitUntil) this.wakeAt(mission.id, waitUntil);
       this.store.put("messages", {
         id: "question:" + approvalId, missionId: mission.id, botId: bot.id, role: "assistant", kind: "question",
-        text: args.question, options, approvalId, stepId: step.id, at: now(),
+        text: args.question, options, approvalId, stepId: step.id, ...this.threadOfStep(step), at: now(),
       });
       this.store.event(mission.id, "approval_requested", { botId: bot.id, text: bot.name + " tiene una pregunta" });
       return { waiting: true };
@@ -127,7 +127,7 @@ export class ApprovalMethods {
         status: "answered", answers: normalized, answer: { optionId: null, label: null, text: said },
         decidedAt: now(), decidedBy: "tú", resolution: answered === normalized.length ? `${answered} respuestas` : `${answered} de ${normalized.length} respuestas`,
       });
-      this.store.put("messages", { id: id(), missionId: a.missionId, role: "user", kind: "message", text: said, approvalId: a.id, at: now() });
+      this.store.put("messages", { id: id(), missionId: a.missionId, role: "user", kind: "message", text: said, approvalId: a.id, ...this.answerThread(a), at: now() });
       this.store.event(a.missionId, "approval_decided", { text: "Preguntas respondidas" });
       this.relaunch(a.missionId);
       return;
@@ -140,7 +140,7 @@ export class ApprovalMethods {
       status: "answered", answer: { optionId: option?.id || null, label: option?.label || null, text: written || null },
       decidedAt: now(), decidedBy: "tú", resolution: written || option.label,
     });
-    this.store.put("messages", { id: id(), missionId: a.missionId, role: "user", kind: "message", text: written || option.label, approvalId: a.id, at: now() });
+    this.store.put("messages", { id: id(), missionId: a.missionId, role: "user", kind: "message", text: written || option.label, approvalId: a.id, ...this.answerThread(a), at: now() });
     this.store.event(a.missionId, "approval_decided", { text: "Pregunta respondida" });
     this.relaunch(a.missionId);
   }
@@ -179,7 +179,7 @@ export class ApprovalMethods {
       answer = { optionId: option?.id || null, label: option?.label || null, text: written || null };
     }
     this.store.patch("approvals", a.id, { status: "answered", answer, ...extra, lateAnswer: true, decidedAt: now(), decidedBy: "tú", resolution: String(said).replace(/\s+/g, " ").trim().slice(0, 200) });
-    const message = this.store.put("messages", { id: id(), missionId: a.missionId, role: "user", kind: "message", text: said, approvalId: a.id, lateAnswer: true, answersQuestion: String(a.summary || a.title || "").slice(0, 600), at: now() });
+    const message = this.store.put("messages", { id: id(), missionId: a.missionId, role: "user", kind: "message", text: said, approvalId: a.id, lateAnswer: true, answersQuestion: String(a.summary || a.title || "").slice(0, 600), ...this.answerThread(a), at: now() });
     this.store.event(a.missionId, "approval_decided", { text: "Pregunta respondida (después de que siguiera)" });
     const step = this.store.get("steps", a.stepId);
     const mission = this.store.get("missions", a.missionId);
@@ -238,7 +238,7 @@ export class ApprovalMethods {
       const auto = autonomyOf(bot) !== "sugiere" || assignments.length === 1;
       const message = this.store.put("messages", {
         id: "plan:" + approvalId, missionId: mission.id, botId: bot.id, role: "assistant", kind: "plan", text: args.summary,
-        plan: { assignments, approved: auto, ...(auto ? { auto: true } : {}) }, approvalId, stepId: step.id, at: now(),
+        plan: { assignments, approved: auto, ...(auto ? { auto: true } : {}) }, approvalId, stepId: step.id, ...this.threadOfStep(step), at: now(),
       });
       a = this.store.put("approvals", {
         id: approvalId, missionId: mission.id, botId: bot.id, stepId: step.id, callId: call.call_id, tool: "propose_plan",
@@ -258,11 +258,21 @@ export class ApprovalMethods {
     if (a.status === "approved") return { approved: true, message: "La persona aprobó el plan. Resume el reparto en una o dos frases para la sala; no hagas el trabajo de los demás." };
     return { approved: false, changes: a.note || "", message: "La persona pide cambios. Rehaz el plan teniéndolos en cuenta y vuelve a llamar a propose_plan." };
   }
+  /**
+   * Your answer to a card a bot left in a thread shows in that thread (`inThread`: where it is
+   * drawn, never a thread reply the bots read as one: server/runtime/context.mjs).
+   */
+  answerThread(a) {
+    const root = this.store.get("steps", a?.stepId)?.replyTo || (a?.messageId ? this.store.get("messages", a.messageId)?.replyTo : null);
+    return root ? { inThread: root } : {};
+  }
   applyPlan(missionId, approval) {
     const mission = this.store.get("missions", missionId);
     if (mission.plan?.approved || mission.steps.includes("synthesis")) return;
     const { assignments, summary } = approval.plan;
     const keys = [], used = new Map(), latest = new Map();
+    // A plan made in a message's thread (bots answering in threads) is worked out there too.
+    const inThread = this.threadOfStep(this.store.get("steps", approval.stepId));
     for (const item of assignments) {
       const n = (used.get(item.botId) || 0) + 1;
       used.set(item.botId, n);
@@ -271,7 +281,7 @@ export class ApprovalMethods {
       const deps = ["plan", ...(item.after || []).map((b) => latest.get(b)).filter(Boolean)];
       const task = [item.title && !item.task.startsWith(item.title) ? item.title : null, item.task, item.deliverable ? "Entrega: " + item.deliverable : "", item.avoid ? "No hagas: " + item.avoid : ""].filter(Boolean).join("\n");
       this.makeStep(missionId, key, item.botId, "work", [...new Set(deps)], {
-        task, taskTitle: item.title || null, request: null, ackOn: approval.messageId || null,
+        task, taskTitle: item.title || null, request: null, ackOn: approval.messageId || null, ...inThread,
         ...(item.outputSchema ? { outputSchema: item.outputSchema } : {}), ...(item.writes?.length ? { writes: item.writes } : {}),
       });
       latest.set(item.botId, key);
@@ -280,7 +290,7 @@ export class ApprovalMethods {
     // A single part: that bot's delivery is the final answer (no Atlas synthesis, ~90 s less).
     const single = keys.length === 1;
     if (single) this.store.patch("steps", missionId + ":" + keys[0], { final: true });
-    else this.makeStep(missionId, "synthesis", "atlas", "synthesis", keys);
+    else this.makeStep(missionId, "synthesis", "atlas", "synthesis", keys, inThread);
     this.store.patch("missions", missionId, {
       steps: [...mission.steps, ...keys, ...(single ? [] : ["synthesis"])],
       botIds: [...new Set(assignments.map((x) => x.botId))],
@@ -303,7 +313,7 @@ export class ApprovalMethods {
       const value = String(note || "").trim().slice(0, 4000);
       if (!value) throw Error("Indica que quieres cambiar del plan.");
       this.store.patch("approvals", a.id, { status: "denied", decidedAt: now(), decidedBy: "tú", resolution: "Cambios pedidos", note: value });
-      this.store.put("messages", { id: id(), missionId, role: "user", kind: "message", text: value, approvalId: a.id, at: now() });
+      this.store.put("messages", { id: id(), missionId, role: "user", kind: "message", text: value, approvalId: a.id, ...this.answerThread(a), at: now() });
       this.store.event(missionId, "plan_changes", { text: "Has pedido cambios en el plan" });
     } else throw Error("Decision no valida.");
     this.store.patch("missions", missionId, { status: "queued" });

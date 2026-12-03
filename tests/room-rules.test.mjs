@@ -159,7 +159,7 @@ test("a request reads nothing private of the owner: not in what the model is sen
     if (round === 3) return call("create_deliverable", { title: "Plan interno", kind: "document", format: "md", content: "ENTREGABLE-3333: despedir a Luis en marzo." }, "d1");
     return answer("RESPUESTA-2222: todo guardado.");
   };
-  const room = sergio.rooms.create({ title: "Informe Q3", botIds: ["vera"] });
+  const room = sergio.rooms.create({ botThreads: false, title: "Informe Q3", botIds: ["vera"] });
   await sergio.rooms.send(room.id, { text: "@Vera apunta que SECRETO-1111 es el presupuesto real", to: ["vera"] });
   await until(() => sergio.store.where("messages", "missionId", room.missionId).some((m) => /RESPUESTA-2222/.test(m.text)), "el turno privado termina");
   await settle(sergio.runtime);
@@ -508,7 +508,7 @@ test("a room somebody else made, where you have done nothing yet: a request ther
   await friends(sergio, marta);
   rule(sergio, marta, "siempre");
   // Marta makes a room with Sergio in it. Nobody accepts a room: he is simply there.
-  const room = marta.rooms.create({ title: "Idea de Marta", people: [addr(sergio)] });
+  const room = marta.rooms.create({ botThreads: false, title: "Idea de Marta", people: [addr(sergio)] });
   await until(() => sergio.rooms.resolveRoom(room.id), "Sergio ve la sala");
   const share = () => sergio.store.get("peerShares", room.id);
   assert.equal(sergio.rooms.work.takesPart(share()), false);
@@ -527,7 +527,7 @@ test("a room somebody else made, where you have done nothing yet: a request ther
   await botAnswer(marta, room, "Otra vez.");
   assert.equal(card(sergio), undefined);
   // Writing in a room is taking part in it too.
-  const other = marta.rooms.create({ title: "Otra de Marta", people: [addr(sergio)] });
+  const other = marta.rooms.create({ botThreads: false, title: "Otra de Marta", people: [addr(sergio)] });
   await until(() => sergio.rooms.resolveRoom(other.id), "Sergio ve la otra sala");
   await sergio.rooms.send(other.id, { text: "Aquí estoy." });
   assert.equal(sergio.rooms.work.takesPart(sergio.store.get("peerShares", other.id)), true);

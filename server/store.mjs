@@ -304,6 +304,16 @@ export class Store {
     if (max) { text += " LIMIT ?"; args.push(max); }
     return this.sql(text).all(...args).map((r) => this.decode(kind, r.id, r.data));
   }
+  /**
+   * How many records of a kind have `field` equal to `value`, without reading them: for shareId
+   * one walk of the (kind, shareId, at) index (the Bandeja's counts: server/inbox.mjs).
+   */
+  count(kind, field, value) {
+    if (!/^[A-Za-z0-9_]+$/.test(field)) throw Error("Campo no válido.");
+    if (this.cipher && !isMetaField(field)) return this.list(kind).filter((r) => r[field] === value).length;
+    const src = this.cipher ? "meta" : "data";
+    return Number(this.sql(`SELECT COUNT(*) AS n FROM records WHERE kind=? AND json_extract(${src},'$.${field}')=?`).get(kind, value)?.n || 0);
+  }
   /** Selected top-level fields of every record of a kind, without parsing the full JSON in JS. */
   columns(kind, fields) {
     if (!fields.every((f) => /^[A-Za-z0-9_]+$/.test(f))) throw Error("Campo no válido.");

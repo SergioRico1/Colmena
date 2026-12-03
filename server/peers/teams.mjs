@@ -259,7 +259,7 @@ export class Teams {
       this.store.put("teams", { id, name: title, owner: this.me, version: 1, room, at, createdAt: at, gone: [], members: [{ id: this.me, role: "owner", box: this.peers.identity.box.pub, name: this.peers.myName() }] });
       this.store.put("teamMemberships", { id, state: "active", owner: this.me, joinedAt: at, version: 1 });
       // The room of everyone: a group that follows the team (the rooms task adopts it by `teamId`).
-      this.store.put("peerShares", { id: room, kind: "group", title: GENERAL, owner: this.me, version: 1, createdAt: at, lastAt: at, unread: 0, teamId: id, general: true, members: [{ id: this.me, role: "owner" }] });
+      this.store.put("peerShares", { id: room, kind: "group", title: GENERAL, owner: this.me, version: 1, createdAt: at, lastAt: at, unread: 0, teamId: id, general: true, botThreads: true, members: [{ id: this.me, role: "owner" }] });
       this.store.patch("settings", "main", { currentTeam: id });
     });
     return this.view(id);

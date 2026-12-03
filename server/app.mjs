@@ -63,6 +63,8 @@ import { registerNotificationRoutes } from "./routes/notifications.mjs";
 import { registerTeamRoutes } from "./routes/teams.mjs";
 import { registerRoomRoutes } from "./routes/rooms.mjs";
 import { Rooms } from "./room.mjs";
+import { Inbox } from "./inbox.mjs";
+import { registerInboxRoutes } from "./routes/inbox.mjs";
 import { teamsList, teamsPending } from "./peers/teams.mjs";
 import { registerWikiRoutes, wikiImportParser } from "./routes/wiki.mjs";
 import { attachWikiTools } from "./wiki-tools.mjs";
@@ -160,6 +162,10 @@ export function createApp({ store, runtime, session, scheduler, connections, get
   // every sala and every group has its room before the first request.
   const rooms = new Rooms({ store, runtime, getPeers: () => app.locals.peers, hosted: hosted?.rooms || null }).start();
   app.locals.rooms = rooms;
+  // The Bandeja (server/inbox.mjs): what needs you, mentions and threads, read as one list.
+  const inbox = hosted ? null : new Inbox({ store, rooms, getPeers: () => app.locals.peers, log: (m) => console.warn("[bandeja] " + m) }).start();
+  rooms.inbox = inbox;
+  app.locals.inbox = inbox;
   // Encrypted backups (backup-service.mjs): index.mjs starts their schedule; tests pass their own.
   app.locals.backups = backups || new Backups({ store, vault: (dir) => windowsVault(dir), keys: dbKeys, appVersion: VERSION });
   // «Cifrar este ordenador» (encryption.mjs): prepared here, applied at the next start.
@@ -271,6 +277,8 @@ export function createApp({ store, runtime, session, scheduler, connections, get
     state.teamsPending = safe(() => teamsPending(app.locals.peers), []);
     // Rooms, light (server/room.mjs): id, title, team, links, unread and last activity; the sidebar follows it live.
     state.rooms = safe(() => rooms.state(), []);
+    // The Bandeja's unread mentions and threads (what needs you travels in `waiting`): the sidebar's one count.
+    if (inbox) state.inbox = safe(() => inbox.stateCounts(), { mentions: 0, threads: 0, unread: 0 });
     state.blocks = safe(() => pinnedBlocksState(store), []); // the panel of Inicio: pinned blocks, light (server/blocks.mjs)
     const t2 = performance.now();
     res.set("Server-Timing", `models;dur=${tModels.toFixed(1)}, usage;dur=${tUsage.toFixed(1)}, build;dur=${(t2 - t1).toFixed(1)}, total;dur=${(t2 - t0).toFixed(1)}`);
@@ -515,6 +523,7 @@ export function createApp({ store, runtime, session, scheduler, connections, get
   registerPeerRoutes(app, { getPeers: () => app.locals.peers, check, z, HttpError }); // «Personas»: other people's Colmenas
   registerTeamRoutes(app, { store, getPeers: () => app.locals.peers }); // «Equipos»: shared rosters of people
   registerRoomRoutes(app, { store, rooms, messageView, stepView, sendMessage, messageFields }); // «Salas»: one room over a sala and a conversation with people
+  if (inbox) registerInboxRoutes(app, { inbox, check, z }); // «Bandeja»: everything that is for you, in one list
   registerWebhookRoutes(app, { getWebhooks: () => app.locals.webhooks, store, check, z, HttpError }); // «Cuando avisa otra app»: webhook triggers through the mailbox
   registerGoalRoutes(app, { store, runtime });
   registerCoreRoutes(app, { store, runtime });

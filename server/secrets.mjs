@@ -159,7 +159,7 @@ async function requestSecret(runtime, secrets, raw, { mission, step, bot, call }
       context: runtime.approvalContext(mission, bot), blocks: 1, options: [], canAlways: false,
       status: "pending", createdAt: now(), expiresAt: new Date(Date.now() + timeout * 1000).toISOString(), decidedAt: null, decidedBy: null, resolution: null,
     });
-    store.put("messages", { id: "secret:" + approvalId, missionId: mission.id, botId: bot.id, role: "assistant", kind: "secret", text: a.summary, approvalId, stepId: step.id, at: now() });
+    store.put("messages", { id: "secret:" + approvalId, missionId: mission.id, botId: bot.id, role: "assistant", kind: "secret", text: a.summary, approvalId, stepId: step.id, ...(runtime.threadOfStep?.(step) || {}), at: now() });
     store.event(mission.id, "approval_requested", { botId: bot.id, text: bot.name + " te pide una clave" });
     // Unanswered in time: the bot goes on without it (OpenClaw: 15 min by default).
     const timer = setTimeout(() => {

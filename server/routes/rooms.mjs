@@ -40,6 +40,7 @@ export function registerRoomRoutes(app, { store, rooms, messageView, stepView, s
   app.patch("/api/rooms/:id", run((req) => rooms.patch(req.params.id, check(z.object({
     title: z.string().trim().min(1).max(ROOM_LIMITS.title).optional(), archived: z.boolean().optional(),
     snooze: z.enum(["tarde", "manana", "lunes"]).optional(), snoozedUntil: z.string().datetime({ offset: true }).nullable().optional(),
+    botThreads: z.boolean().optional(), threadHint: z.boolean().optional(),
   }).strict(), req.body))));
   app.get("/api/rooms/:id/timeline", run((req) => {
     const q = check(z.object({ cursor: z.string().max(400).optional(), limit: z.coerce.number().int().min(1).max(MAX_PAGE).optional() }), { ...req.query });

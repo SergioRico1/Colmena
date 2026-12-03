@@ -298,7 +298,7 @@ export class ContextMethods {
     this.store.patch("steps", step.id, { handoff: { from: before, to: engine, selected: selected.length, total: messages.length, omitted: omitted.length, at: now() } });
     const bot = this.bot(step.botId);
     const limit = typeof this.provider?.limitOf === "function" ? this.provider.limitOf(before) : null;
-    this.store.put("messages", { id: id(), missionId: mission.id, role: "system", botId: step.botId, kind: "activity", stepId: step.id, handoff: true, at: now(),
+    this.store.put("messages", { id: id(), missionId: mission.id, role: "system", botId: step.botId, kind: "activity", stepId: step.id, handoff: true, ...this.threadOfStep(step), at: now(),
       text: (bot?.name || "El bot") + " sigue con " + engineName(engine) + (limit ? ": " + engineName(before) + " ha llegado a su " + limit.label : " (antes con " + engineName(before) + ")") + ". Conserva la conversación." });
     return [
       { role: "user", content: handoffNote({ from: engineName(before), to: engineName(engine), total: messages.length, selected: selected.length, omitted }) },

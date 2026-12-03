@@ -74,6 +74,9 @@ export function needRow(entry, { botName = "", roomName = "" } = {}) {
       return { who, what: entry.item.title || "Otra persona pide algo a tu bot", sub: "", action: { kind: "link", label: "Ver y decidir", href: entry.item.roomId ? `/con/${encodeURIComponent(entry.item.roomId)}` : "/equipo" } };
     default:
       // «Please add»: someone in a room you made asks you to let a person in (server/waiting.mjs).
+      // Failed work (server/waiting.mjs): a task, room or routine run that stopped on an error.
+      if (entry.item?.kind === "failed") return { who: botName || "#" + (roomName || "sala"), what: `«${roomName || "Un trabajo"}» se ha parado por un error`, sub: "", action: { kind: "link", label: "Ver qué pasó", href: entry.item.href || `/encargo/${encodeURIComponent(entry.item.id)}` } };
+      if (entry.item?.kind === "routine") return { who: botName || "Una rutina", what: entry.item.title || "Una rutina no puede ejecutarse", sub: "", action: { kind: "link", label: "Revisar la rutina", href: `/trabajo/rutinas?id=${encodeURIComponent(entry.item.id)}` } };
       if (entry.item?.kind === "roomadd") return { who: entry.item.room || roomName ? "#" + (entry.item.room || roomName) : "Una sala tuya", what: entry.item.title || "Te piden añadir a una persona", sub: "", action: { kind: "link", label: "Ver y decidir", href: `/sala/${encodeURIComponent(entry.item.roomId)}` } };
       return { who, what: "Tiene algo para ti en su chat", sub: "", action: { kind: "link", label: "Abrir", href: entry.botId && entry.missionId ? `/chat/${entry.botId}?c=${entry.missionId}` : "/" } };
   }

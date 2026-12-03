@@ -15,7 +15,7 @@ test("only turns of the shared conversation are relayed: nothing from before the
   const [sergio, marta] = await world(t, ["Sergio Rico", "Marta Ruiz"], { app: ["Sergio Rico"] });
   await friends(sergio, marta);
   // A private room with a turn that ended, and one still running when Marta comes in.
-  const room = sergio.rooms.create({ title: "Informe Q3", botIds: ["vera"] });
+  const room = sergio.rooms.create({ botThreads: false, title: "Informe Q3", botIds: ["vera"] });
   sergio.reply = () => answer("PRIVADO-ANTES: el presupuesto real.");
   await sergio.rooms.send(room.id, { text: "@Vera ¿cuál es el presupuesto?", to: ["vera"] });
   await until(() => sergio.store.where("messages", "missionId", room.missionId).some((m) => /PRIVADO-ANTES/.test(m.text)), "el turno privado termina");
@@ -161,7 +161,7 @@ test("a group that arrives with the id of a private room of yours gets a room of
   const [sergio, marta] = await world(t);
   await friends(sergio, marta);
   // A private room of Sergio, with something said in it.
-  const mine = sergio.rooms.create({ title: "Cosas mías", botIds: ["vera"] });
+  const mine = sergio.rooms.create({ botThreads: false, title: "Cosas mías", botIds: ["vera"] });
   sergio.reply = () => answer("PRIVADO-SOLO-MIO.");
   await sergio.rooms.send(mine.id, { text: "@Vera apunta esto", to: ["vera"] });
   await until(() => sergio.store.where("messages", "missionId", mine.missionId).some((m) => m.text === "PRIVADO-SOLO-MIO."), "el turno termina");
@@ -187,7 +187,7 @@ test("a group that arrives with the id of a private room of yours gets a room of
   assert.deepEqual(sergio.out.slice(mark).filter((o) => o.body.type === "msg"), []);
   assert.deepEqual(peerRows(marta, mine.id), []);
   // His own first invitation still turns his room into the room of its conversation.
-  const other = sergio.rooms.create({ title: "Para compartir", botIds: ["vera"] });
+  const other = sergio.rooms.create({ botThreads: false, title: "Para compartir", botIds: ["vera"] });
   await sergio.rooms.invite(other.id, { address: addr(marta) });
   assert.deepEqual([sergio.store.get("rooms", other.id).shareId, sergio.store.list("rooms").filter((r) => r.shareId === other.id).length], [other.id, 1]);
 });
@@ -199,10 +199,10 @@ test("counts are said in the right number: «con 1 persona», «con 2 personas»
   await friends(sergio, luis);
   const added = (p) => p.notices.filter((n) => /te ha añadido a/.test(n.title)).map((n) => n.text);
   // A room with one other person, then one with two.
-  const one = sergio.rooms.create({ title: "A dos", people: [addr(marta)] });
+  const one = sergio.rooms.create({ botThreads: false, title: "A dos", people: [addr(marta)] });
   await until(() => marta.rooms.resolveRoom(one.id), "Marta ve la sala");
   assert.deepEqual(added(marta), ["Una conversación con 1 persona."]);
-  const two = sergio.rooms.create({ title: "A tres", people: [addr(marta), addr(luis)] });
+  const two = sergio.rooms.create({ botThreads: false, title: "A tres", people: [addr(marta), addr(luis)] });
   await until(() => luis.rooms.resolveRoom(two.id), "Luis ve la sala");
   assert.deepEqual(added(luis), ["Una conversación con 2 personas."]);
 });

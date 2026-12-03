@@ -10,7 +10,9 @@ export const ROOM_PAGE = 120;
 export const MAX_PAGE = 200;
 
 const atOf = (m) => String(m?.at || "");
-const isTop = (m) => !m.replyTo && m.kind !== "progress";
+/** The message a reply hangs from: a thread reply (`replyTo`) or your answer to a card in a thread (`inThread`). */
+export const parentOf = (m) => m?.replyTo || m?.inThread || null;
+const isTop = (m) => !parentOf(m) && m.kind !== "progress";
 
 /**
  * The page of `all` (a mission's messages, oldest first) that ends right before the
@@ -33,7 +35,7 @@ export function historyPage(all = [], { before = null, limit = CHAT_PAGE } = {})
   const from = start > 0 ? atOf(page[0]) : "";
   const until = end < top.length ? atOf(top[end]) : null;
   const inSpan = (m) => atOf(m) >= from && (until === null || atOf(m) < until);
-  const messages = all.filter((m) => keep.has(m.id) || keep.has(m.replyTo) || (m.kind === "progress" && !m.replyTo && inSpan(m)));
+  const messages = all.filter((m) => keep.has(m.id) || keep.has(parentOf(m)) || (m.kind === "progress" && !m.replyTo && inSpan(m)));
   return { messages, olderCount: start, cursor: start > 0 ? page[0].id : null, from, until };
 }
 
@@ -75,7 +77,7 @@ const said = (m) => (!m.kind || m.kind === "message") && String(m.text || "").tr
 export function conversationMap(messages = []) {
   const turns = [];
   for (const m of messages) {
-    if (m.replyTo || !said(m)) continue;
+    if (parentOf(m) || !said(m)) continue;
     if (m.role === "user") turns.push({ id: m.id, at: m.at ?? null, title: plainText(m.text, 72), preview: null });
     else if (m.role === "assistant" && turns.length && !turns.at(-1).preview) turns.at(-1).preview = plainText(m.text, 240);
   }

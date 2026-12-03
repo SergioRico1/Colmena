@@ -14,14 +14,14 @@
 //
 // Lines that are not messages (server/room-work.mjs: «Vera usó 4 herramientas · 12 min»,
 // «Vera ⇄ Atlas») come with the page they fall in, as items of engine `line`.
-import { ROOM_PAGE, MAX_PAGE, stepsForPage } from "./history.mjs";
+import { ROOM_PAGE, MAX_PAGE, parentOf, stepsForPage } from "./history.mjs";
 import { visibleMessages } from "./branches.mjs";
 import { cleanPart, threadsOf } from "./peers/service.mjs";
 import { joinParts } from "./room.mjs";
 
 const RANK = { mission: 0, peer: 1 };
 const atOf = (m) => String(m?.at || "");
-const isTop = (m) => !m.replyTo && m.kind !== "progress";
+const isTop = (m) => !parentOf(m) && m.kind !== "progress";
 /** (at, engine): the order between the two stores; inside one, its own order holds. */
 const before = (a, b) => a.at < b.at || (a.at === b.at && RANK[a.engine] < RANK[b.engine]);
 
@@ -94,7 +94,13 @@ export function roomTimeline({ store, room, peers = null, me, cursor = null, lim
 
   // ---- the sala: its visible path, top-level messages in the order of their time
   // Another person's request to one of your bots is shown by the message they sent, not by the row the bot read.
-  const all = mission ? visibleMessages(mission, store.where("messages", "missionId", mission.id)).filter((m) => !m.author?.address) : [];
+  const rowsOfSala = mission ? visibleMessages(mission, store.where("messages", "missionId", mission.id)) : [];
+  const all = rowsOfSala.filter((m) => !m.author?.address);
+  // What your bots answer to another person's request hangs, in a thread, from the message as
+  // that person sent it (its peer id): the row the bot read is never shown (bots answering in
+  // threads, server/bot-threads.mjs).
+  const askedAs = new Map(rowsOfSala.filter((m) => m.author?.address && m.peerId).map((m) => [m.id, m.peerId]));
+  const shownParent = (m) => { const p = parentOf(m); return askedAs.get(p) || p; };
   const top = all.filter(isTop).map((m, i) => ({ m, i })).sort((a, b) => atOf(a.m).localeCompare(atOf(b.m)) || a.i - b.i).map((x) => x.m);
   let mEnd = top.length;
   if (at) {
@@ -130,7 +136,8 @@ export function roomTimeline({ store, room, peers = null, me, cursor = null, lim
   const from = kept.length ? (first > 0 ? atOf(kept[0]) : "") : "￿";
   const until = mEnd < top.length ? atOf(top[mEnd]) : null;
   const inSpan = (m) => atOf(m) >= from && (until === null || atOf(m) < until);
-  const hanging = all.filter((m) => !keep.has(m.id) && (keep.has(m.replyTo) || (m.kind === "progress" && !m.replyTo && inSpan(m))));
+  const peersHere = new Set(page.filter((x) => x.engine === "peer").map((x) => x.row.id));
+  const hanging = all.filter((m) => !keep.has(m.id) && (keep.has(parentOf(m)) || (parentOf(m) && peersHere.has(shownParent(m))) || (m.kind === "progress" && !m.replyTo && inSpan(m))));
   const steps = mission && (kept.length || !at)
     ? stepsForPage(store.where("steps", "missionId", mission.id), { messages: [...kept, ...hanging], from, until }).map((s) => stepView(s, bots))
     : [];
@@ -165,7 +172,7 @@ export function roomTimeline({ store, room, peers = null, me, cursor = null, lim
       peer: { id: rows[0].id, status, seenBy: view.seenBy, reactions: view.reactions, ...(view.edited ? { edited: view.edited } : {}), ...(rows.some((r) => r.deletedAt) ? { deleted: true } : {}), ...(view.replies ? { replies: view.replies } : {}), ...(rows.length > 1 ? { parts: rows.length } : {}) },
     };
   };
-  const missionItem = (m) => ({ ...messageView(m), engine: "mission", author: missionAuthor(m), ...travel(m) });
+  const missionItem = (m) => ({ ...messageView(m), ...(parentOf(m) ? { replyTo: shownParent(m) } : {}), engine: "mission", author: missionAuthor(m), ...travel(m) });
   // What other people asked your bots with these messages, and how each request stands.
   const asked = new Map();
   if (work && share) for (const a of store.where("roomAsks", "shareId", share.id)) (asked.get(a.peerId) || asked.set(a.peerId, []).get(a.peerId)).push(work.askView(a));

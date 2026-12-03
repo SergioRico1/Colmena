@@ -117,6 +117,12 @@ export class Rooms {
     try { this.sweep(); } catch (error) { this.log("No se pudieron preparar las salas: " + error.message); }
     // Your own turns in a room with people answer to all of them (Runtime#sharedTurn: no memory in the prompt).
     if (this.runtime) this.runtime.sharedRoom = (missionId) => this.shared.has(missionId);
+    // «Los bots contestan en un hilo» (server/bot-threads.mjs): the runtime asks the room of a
+    // sala, and a new room says yes.
+    if (this.runtime) {
+      this.runtime.botThreads = (m) => { const room = this.ofMission(m?.id); return room ? this.threadsOn(room) : !!m?.botThreads; };
+      this.runtime.newRoomThreads = () => true;
+    }
     this.store.listeners.add(this.onChange);
     this.work.start({ timer: !this.hosted });
     return this;
@@ -134,6 +140,8 @@ export class Rooms {
     if (!p || this.attached.has(p)) return this;
     this.attached.add(p);
     p.rooms = this;
+    // The Bandeja hears what people write as it arrives (server/inbox.mjs).
+    this.inbox?.attach(p);
     const safely = (fn) => (event) => { try { fn(event); } catch (error) { this.log(error.message); } };
     p.on("room", safely(({ from, body }) => this.receive(from, body)));
     p.on("profile-out", safely(() => this.announceBots()));
@@ -238,7 +246,19 @@ export class Rooms {
     return this.save({
       id: m.id, title: m.room || m.title || "sala", slug: m.room || roomSlug(m.title), teamId: null, missionId: m.id, shareId: null, general: false,
       createdBy: this.getPeers?.()?.address || null, createdAt: m.createdAt || now(), archived: !!m.archived, snoozedUntil: m.snoozedUntil || null, seenAt: null,
+      // A sala made since rooms know the setting carries it (Runtime#create); an older one does not: off.
+      ...(m.botThreads === true ? { botThreads: true } : {}),
     });
+  }
+  /**
+   * Whether the bots of `room` answer in threads (server/bot-threads.mjs). With people it is the
+   * owner's word, in the roster (an owner whose Colmena does not know it: off); alone, yours.
+   */
+  threadsOn(room) {
+    if (!room) return false;
+    const s = this.share(room);
+    if (s) return s.botThreads === true;
+    return room.botThreads === true;
   }
   /**
    * A group's room: `{ id: share.id, shareId }`, of the team its roster names (teams.mjs keeps
@@ -344,6 +364,8 @@ export class Rooms {
       archived: !!room.archived, snoozedUntil: room.snoozedUntil || null, seenAt: room.seenAt || null,
       // You may rename it, add people and close it (rosters are signed by whoever made the room).
       mine: !s || s.owner === me.address,
+      // «Los bots contestan en un hilo» and whether its one-time suggestion was answered.
+      botThreads: this.threadsOn(room), ...(room.threadHint ? { threadHint: room.threadHint } : {}),
       unread: (s?.unread || 0) + stats.unread, lastAt: later(later(s?.lastAt, stats.lastAt), room.createdAt),
       // Where today's screens open it, until there is one screen for every room.
       // Every room opens at /sala/:id: with people at its own id, a private one at its sala's.
@@ -453,7 +475,7 @@ export class Rooms {
    * message, the bots start at once). In a team, or with people, it has a share from the start
    * (the team-room path of «Personas»), and a sala too when bots are given.
    */
-  create({ title, team = null, botIds = [], people = [], text = "" } = {}) {
+  create({ title, team = null, botIds = [], people = [], text = "", botThreads = true } = {}) {
     const name = clip(title, ROOM_LIMITS.title);
     if (!name) throw new RoomError("Ponle un nombre a la sala.");
     const teamId = team && team !== "solo" ? team : null;
@@ -474,16 +496,16 @@ export class Rooms {
       let started = null;
       const room = this.store.tx(() => {
         const mission = first && this.runtime
-          ? (started = this.runtime.create({ prompt: first, title: name, mode: "equipo", botIds: botIds.filter((b) => b !== "atlas"), safety: "preguntar", kind: "sala" }))
+          ? (started = this.runtime.create({ prompt: first, title: name, mode: "equipo", botIds: botIds.filter((b) => b !== "atlas"), safety: "preguntar", kind: "sala", threads: !!botThreads }))
           : this.store.put("missions", this.idleMission(name, botIds));
-        return this.save({ ...blank, title: mission.room || name, slug: mission.room, missionId: mission.id });
+        return this.save({ ...blank, title: mission.room || name, slug: mission.room, missionId: mission.id, botThreads: !!botThreads });
       });
       if (started) try { this.runtime.launch(started.id); } catch (error) { this.log(error.message); }
       return this.detail(room.id);
     }
     const p = this.needPeers();
     const mission = botIds.length ? this.idleMission(name, botIds) : null; // checked before anything is sent
-    p.createGroup(name, people, { teamId, id });
+    p.createGroup(name, people, { teamId, id, botThreads: !!botThreads });
     // The share is written: its room exists (shareChanged). The sala hangs from that same room.
     this.ensureForShare(this.store.get("peerShares", id));
     if (mission) {
@@ -497,8 +519,17 @@ export class Rooms {
    * Rename, archive or put off. A room with people is renamed only by whoever made it (the
    * new name travels in the roster and comes back as the room's title).
    */
-  patch(x, { title, archived, snooze, snoozedUntil } = {}) {
+  patch(x, { title, archived, snooze, snoozedUntil, botThreads, threadHint } = {}) {
     const room = this.must(x), s = this.share(room), m = this.mission(room);
+    // «Los bots contestan en un hilo»: with people it is the owner's (it travels in the roster).
+    if (botThreads !== undefined) {
+      if (s) {
+        const p = this.needPeers();
+        if (s.owner !== p.address) throw new RoomError("Lo decide " + (p.contact(s.owner)?.name || "quien creó la sala") + ", que creó la sala.", 403);
+        p.setGroupThreads(s.id, !!botThreads);
+      }
+      this.save({ ...this.store.get("rooms", room.id), botThreads: !!botThreads, threadHint: "answered" });
+    } else if (threadHint !== undefined) this.save({ ...this.store.get("rooms", room.id), threadHint: threadHint ? "answered" : "dismissed" });
     if (title !== undefined) {
       const name = clip(title, ROOM_LIMITS.title);
       if (!name) throw new RoomError("Ponle un nombre a la sala.");
@@ -538,6 +569,8 @@ export class Rooms {
     const room = this.must(x);
     const at = now();
     this.save({ ...this.store.get("rooms", room.id), seenAt: at });
+    // What the Bandeja had of this room (mentions, threads) was in view: read.
+    try { this.inbox?.read({ room: room.id }); } catch (error) { this.log(error.message); }
     if (room.shareId) try { this.peers?.seen(room.shareId); } catch (error) { this.log(error.message); }
     if (room.missionId)
       for (const n of this.store.where("notifications", "missionId", room.missionId)) if (!n.read && ["message", "mention"].includes(n.kind)) this.store.put("notifications", { ...n, read: true, readAt: at });
@@ -575,7 +608,7 @@ export class Rooms {
       // «Invitado»: reads and writes; what they write never wakes a bot (peers/bots.mjs).
       const as = role === "guest" ? "guest" : "member";
       if (!s) {
-        s = this.store.get("peerShares", p.createGroup(clip(room.title, ROOM_LIMITS.title), [address], { id: room.id, teamId: room.teamId || null }).id);
+        s = this.store.get("peerShares", p.createGroup(clip(room.title, ROOM_LIMITS.title), [address], { id: room.id, teamId: room.teamId || null, botThreads: this.threadsOn(room) }).id);
         this.ensureForShare(s);
         if (as === "guest") p.setRole(s.id, address, "guest");
       } else p.addMembers(s.id, [address], as);
@@ -584,7 +617,7 @@ export class Rooms {
     const label = clip(invite?.name, PEER_LIMITS.name);
     if (!label) throw new RoomError("Escribe cómo se llama.");
     // A code puts them in the room when they use it: the room needs its conversation first.
-    if (!s) s = this.share(this.ensureForShare(this.store.get("peerShares", p.createGroup(clip(room.title, ROOM_LIMITS.title), [], { id: room.id, teamId: room.teamId || null }).id)));
+    if (!s) s = this.share(this.ensureForShare(this.store.get("peerShares", p.createGroup(clip(room.title, ROOM_LIMITS.title), [], { id: room.id, teamId: room.teamId || null, botThreads: this.threadsOn(room) }).id)));
     const made = await p.createInvite(label, { room: s.id, role: invite?.role === "guest" ? "guest" : "member" });
     return { invite: made, room: this.detail(room.id) };
   }

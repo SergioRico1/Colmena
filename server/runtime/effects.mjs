@@ -536,7 +536,7 @@ export class EffectMethods {
       });
       this.store.put("messages", {
         id: "deliverable:" + effectId, missionId: mission.id, botId: bot.id, role: "assistant", kind: "deliverable",
-        text: args.title + (version > 1 ? " (versión " + version + ")" : ""), artifactId: artifact.id, stepId: step.id, at: now(),
+        text: args.title + (version > 1 ? " (versión " + version + ")" : ""), artifactId: artifact.id, stepId: step.id, ...this.threadOfStep(step), at: now(),
       });
       this.store.event(mission.id, "deliverable", { botId: bot.id, text: bot.name + " ha guardado «" + args.title + "»" });
       return {
@@ -596,7 +596,7 @@ export class EffectMethods {
     });
     this.store.put("messages", {
       id: "deliverable:" + effectId, missionId: mission.id, botId: bot.id, role: "assistant", kind: "deliverable",
-      text: fields.title + (version > 1 ? " (versión " + version + ")" : ""), artifactId: artifact.id, stepId: step.id, at: now(),
+      text: fields.title + (version > 1 ? " (versión " + version + ")" : ""), artifactId: artifact.id, stepId: step.id, ...this.threadOfStep(step), at: now(),
     });
     this.store.event(mission.id, "deliverable", { botId: bot.id, text: bot.name + " ha guardado «" + fields.title + "»" });
     return artifact;

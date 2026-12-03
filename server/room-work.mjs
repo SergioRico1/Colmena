@@ -728,7 +728,10 @@ export class RoomWork {
       this.fresh.set(id, this.clock());
       return;
     }
-    if (ENDED.has(status.state) && !quiet) this.line(share, { kind: "status", owner, bot: status.bot, state: status.state, at: iso(Math.min(status.at, this.clock())), ...(status.state === "done" ? { tools: status.tools, ms: status.ms } : {}) });
+    // In a room whose bots answer in threads, «usó 4 herramientas» is not a line of the room: the
+    // answer and its work are in the thread (server/bot-threads.mjs). The other endings stay.
+    const inThreads = status.state === "done" && this.rooms.threadsOn(this.rooms.ofShare(share.id));
+    if (ENDED.has(status.state) && !quiet && !inThreads) this.line(share, { kind: "status", owner, bot: status.bot, state: status.state, at: iso(Math.min(status.at, this.clock())), ...(status.state === "done" ? { tools: status.tools, ms: status.ms } : {}) });
     const room = this.rooms.ofShare(share.id);
     if (room) this.announce(room);
   }

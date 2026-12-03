@@ -162,7 +162,7 @@ async function friends(a, b) {
 }
 /** A private room of `owner` with Vera, and `guest` invited to it from the room. */
 async function sharedRoom(owner, guest, title = "Informe Q3") {
-  const room = owner.rooms.create({ title, botIds: ["vera"] });
+  const room = owner.rooms.create({ botThreads: false, title, botIds: ["vera"] });
   await owner.rooms.invite(room.id, { address: addr(guest) });
   await until(() => guest.rooms?.resolveRoom(room.id) || (!guest.rooms && guest.store.get("peerShares", room.id)), guest.name + " ve la sala");
   return owner.rooms.detail(room.id);
@@ -322,7 +322,7 @@ test("resolveRoom: a room by its own id, its sala's or its share's; a direct con
   const [sergio, marta] = await world(t);
   await friends(sergio, marta);
   // A new private room has an id of its own; its sala another.
-  const room = sergio.rooms.create({ title: "Informe Q3", botIds: ["vera"] });
+  const room = sergio.rooms.create({ botThreads: false, title: "Informe Q3", botIds: ["vera"] });
   assert.equal(room.private, true);
   assert.notEqual(room.id, room.missionId);
   assert.equal(sergio.store.get("missions", room.missionId).kind, "sala");
@@ -356,7 +356,7 @@ test("resolveRoom: a room by its own id, its sala's or its share's; a direct con
 test("inviting the first person turns a private room into a room with people: they see what is said from then on, nothing before", async (t) => {
   const [sergio, marta] = await world(t);
   await friends(sergio, marta);
-  const room = sergio.rooms.create({ title: "Informe Q3", botIds: ["vera"] });
+  const room = sergio.rooms.create({ botThreads: false, title: "Informe Q3", botIds: ["vera"] });
   // Alone: your message goes to the sala and a bot answers, as always.
   const first = await sergio.rooms.send(room.id, { text: "Antes de invitar a nadie" });
   assert.equal(first.engine, "mission");
@@ -595,7 +595,7 @@ test("unread: what people wrote plus what your bots said since you last saw the 
   await friends(sergio, marta);
   const unread = (p, id) => p.rooms.view(p.rooms.must(id)).unread;
   // A private room nobody has opened with its own screen counts nothing yet (as salas never did).
-  const alone = sergio.rooms.create({ title: "Solo mía", botIds: ["vera"] });
+  const alone = sergio.rooms.create({ botThreads: false, title: "Solo mía", botIds: ["vera"] });
   await sergio.rooms.send(alone.id, { text: "Hola" });
   await settle(sergio.runtime);
   assert.deepEqual([unread(sergio, alone.id), sergio.rooms.must(alone.id).seenAt], [0, null]);
@@ -641,7 +641,7 @@ test("a room is renamed by whoever made it, and everyone sees the new name; arch
   const [sergio, marta] = await world(t);
   await friends(sergio, marta);
   // Private: the name is its sala's #slug, as today.
-  const alone = sergio.rooms.create({ title: "Viaje a Oporto", botIds: ["vera"] });
+  const alone = sergio.rooms.create({ botThreads: false, title: "Viaje a Oporto", botIds: ["vera"] });
   assert.deepEqual([sergio.rooms.patch(alone.id, { title: "Viaje a Lisboa" }).title, sergio.store.get("missions", alone.missionId).room], ["viaje-a-lisboa", "viaje-a-lisboa"]);
   // Renamed from today's screen (PATCH /api/missions/:id {room}): the room follows.
   sergio.store.patch("missions", alone.missionId, { room: "lisboa" });
@@ -747,6 +747,9 @@ test("a team's «general» is a room on both sides, and a room made in a team is
   const [sergio, marta] = await world(t);
   const team = sergio.teams.create("Estudio Rico");
   const general = sergio.rooms.resolveRoom(team.general);
+  // A new team's «general» answers in threads; this test reads the room as it always was.
+  assert.equal(sergio.rooms.view(general).botThreads, true);
+  sergio.rooms.patch(team.general, { botThreads: false });
   assert.deepEqual([general.id, general.shareId, general.missionId, general.teamId, general.general, general.title], [team.general, team.general, null, team.id, true, "general"]);
   const inv = await sergio.teams.invite(team.id, "Marta Ruiz");
   await marta.teams.join(inv.code);
@@ -754,7 +757,7 @@ test("a team's «general» is a room on both sides, and a room made in a team is
   const hers = await until(() => { const r = marta.rooms.resolveRoom(team.general); return r?.general ? r : null; }, "Marta tiene «general» como sala");
   assert.deepEqual([hers.id, hers.teamId, hers.general, hers.createdBy], [team.general, team.id, true, addr(sergio)]);
   // By team: its rooms; with no team (or «solo») the private ones and those of no team.
-  const mine = sergio.rooms.create({ title: "Solo mía", botIds: ["vera"] });
+  const mine = sergio.rooms.create({ botThreads: false, title: "Solo mía", botIds: ["vera"] });
   assert.deepEqual(sergio.rooms.list({ team: team.id }).map((r) => r.id), [team.general]);
   assert.deepEqual(sergio.rooms.list({ team: "solo" }).map((r) => r.id), [mine.id]);
   assert.deepEqual(sergio.rooms.list().map((r) => r.id), [mine.id]);
@@ -765,7 +768,7 @@ test("a team's «general» is a room on both sides, and a room made in a team is
   assert.throws(() => marta.rooms.leave(team.general), (e) => e.status === 409);
   // A room in the team, with a bot of yours and a teammate who is not a contact.
   assert.notEqual(marta.peers.contact(addr(sergio))?.status, undefined);
-  const design = sergio.rooms.create({ title: "Diseño", team: team.id, botIds: ["iris"], people: [addr(marta)] });
+  const design = sergio.rooms.create({ botThreads: false, title: "Diseño", team: team.id, botIds: ["iris"], people: [addr(marta)] });
   assert.deepEqual([design.teamId, design.private, design.shareId, design.general], [team.id, false, design.id, false]);
   assert.equal(sergio.store.get("missions", design.missionId).kind, "sala");
   assert.equal(sergio.store.get("peerShares", design.id).teamId, team.id);
@@ -773,7 +776,7 @@ test("a team's «general» is a room on both sides, and a room made in a team is
   assert.deepEqual([theirs.teamId, theirs.missionId, theirs.title], [team.id, null, "Diseño"]);
   assert.deepEqual(marta.rooms.list({ team: team.id }).map((r) => r.title).sort(), ["Diseño", "general"]);
   // A room of a team may start with you alone, and people come later.
-  const later = sergio.rooms.create({ title: "Ventas", team: team.id });
+  const later = sergio.rooms.create({ botThreads: false, title: "Ventas", team: team.id });
   assert.deepEqual([later.people.length, later.missionId, later.teamId], [1, null, team.id]);
   await sergio.rooms.invite(later.id, { address: addr(marta) });
   await until(() => marta.rooms.resolveRoom(later.id)?.teamId === team.id, "Marta entra después");
@@ -848,7 +851,10 @@ test("the API: rooms over HTTP, in /api/state, and the routes of today's screens
   const page = (await call("GET", "/rooms/" + room.id + "/timeline")).json;
   assert.equal(page.room.id, room.id);
   assert.equal(page.items[0].text, "Empezamos con el informe");
-  assert.ok(page.items.some((x) => x.author.kind === "bot" && x.author.owner.you));
+  // A new room's bots answer in the thread of the message (server/bot-threads.mjs): the answer hangs from it.
+  assert.equal(room.botThreads, true);
+  assert.ok(!page.items.some((x) => x.author.kind === "bot"), "nothing of the bots' answer at the top of the room");
+  assert.ok(page.attached.some((x) => x.author.kind === "bot" && x.author.owner.you && x.replyTo === page.items[0].id));
   assert.ok(page.steps.every((s) => Array.isArray(s.tools)));
   assert.equal((await call("GET", "/rooms/" + room.id + "/timeline?cursor=zzz")).status, 400);
   const sent = await call("POST", "/rooms/" + room.id + "/messages", { text: "Sigue, Vera", to: ["vera"] });

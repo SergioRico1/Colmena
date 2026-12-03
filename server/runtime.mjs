@@ -50,6 +50,7 @@ import { ApprovalMethods } from "./runtime/approvals.mjs";
 import { DelegationMethods } from "./runtime/delegation.mjs";
 import { RoutingMethods } from "./runtime/routing.mjs";
 import { coordinatorName } from "./bot-looks.mjs";
+import { threadFor } from "./bot-threads.mjs";
 export {
   STUCK_ROUNDS, SUGGEST_INSTRUCTIONS, TITLE_INSTRUCTIONS, MEMORY_FLUSH, COMPACT_INSTRUCTIONS, WEB_SEARCH_NOTE, QUEUE_MODES, INCOGNITO_MS,
   PARTIAL_CODE, PARALLEL_STEPS, QUIET_MS, IDLE_ABORT_MS, AUTO_RESUMES, THREAD_WINDOW, THREAD_STEP, threadCut, leavesWorkUndone, partialTableUnsaid,
@@ -231,6 +232,7 @@ export class Runtime {
     context = "",
     kind = null,
     dueAt = null,
+    threads = null,
   }) {
     // «+» in a new chat's composer: the same note and effort as for a later message; `context`
     // is what its «@» picks bring (server/mention-refs.mjs).
@@ -267,13 +269,20 @@ export class Runtime {
     const missionTitle = title ? clipWords(title.replace(/\s+/g, " ").trim(), 80) : titleFromPrompt(prompt);
     const taken = new Set(this.store.list("missions").map((m) => m.room).filter(Boolean));
     const missionId = id();
+    const firstId = id();
+    const kindOf = missionKind({ kind: MISSION_KINDS.includes(kind) ? kind : null, title: missionTitle, prompt, mode, botIds: bots, conversation: isConversation, incognito: !!incognito && isConversation, automationId });
+    // A new room answers its first message in that message's thread when its bots answer in
+    // threads (server/bot-threads.mjs): `threads` said by whoever makes it, else the default for
+    // new rooms (`newRoomThreads`, set by server/room.mjs). A routine's room never does.
+    const threaded = kindOf === "sala" && !automationId && !isConversation && !!(threads ?? this.newRoomThreads?.() ?? false);
+    const inThread = threaded ? { replyTo: firstId, ownThread: true } : {};
     const steps = [];
-    if (mode === "solo") steps.push(["answer", bots[0], "solo", [], { missionTitle, ...(deep ? { effort: "high" } : {}) }]);
-    else if (mode === "equipo") steps.push(["plan", "atlas", "plan", []]);
+    if (mode === "solo") steps.push(["answer", bots[0], "solo", [], { missionTitle, ...(deep ? { effort: "high" } : {}), ...inThread }]);
+    else if (mode === "equipo") steps.push(["plan", "atlas", "plan", [], inThread]);
     else {
-      for (const b of bots) steps.push(["proposal-" + b, b, "proposal", []]);
-      for (const b of bots) steps.push(["critique-" + b, b, "critique", bots.map((x) => "proposal-" + x)]);
-      steps.push(["debate-summary", "atlas", "debate_summary", bots.map((x) => "critique-" + x)]);
+      for (const b of bots) steps.push(["proposal-" + b, b, "proposal", [], inThread]);
+      for (const b of bots) steps.push(["critique-" + b, b, "critique", bots.map((x) => "proposal-" + x), inThread]);
+      steps.push(["debate-summary", "atlas", "debate_summary", bots.map((x) => "critique-" + x), inThread]);
     }
     const mission = this.store.put("missions", {
       id: missionId,
@@ -284,7 +293,8 @@ export class Runtime {
       botIds: bots,
       conversation: isConversation,
       // A chat with one bot, a room or a task of Trabajo (mission-kind.mjs): said once, here.
-      kind: missionKind({ kind: MISSION_KINDS.includes(kind) ? kind : null, title: missionTitle, prompt, mode, botIds: bots, conversation: isConversation, incognito: !!incognito && isConversation, automationId }),
+      kind: kindOf,
+      ...(threaded ? { botThreads: true } : {}),
       kindBy: "created",
       ...(dueAt && !isConversation ? { dueAt } : {}),
       conversationOf: conversationOf || null,
@@ -306,7 +316,7 @@ export class Runtime {
     for (const [key, botId, kind, deps, extra] of steps) this.makeStep(missionId, key, botId, kind, deps, extra);
     this.store.event(mission.id, "created", { text: "Misión creada", mode });
     this.store.put("messages", {
-      id: id(), missionId, role: "user", text: prompt, kind: "message",
+      id: firstId, missionId, role: "user", text: prompt, kind: "message",
       attachments: this.attachmentList(attachments), at: now(),
     });
     // Automation prompts are not the person talking to the bot.
@@ -356,6 +366,20 @@ export class Runtime {
       keys.push(key);
     });
     return keys;
+  }
+  /**
+   * Whether the bots of `m` answer a person's message in that message's thread: a room with
+   * «Los bots contestan en un hilo» on (server/bot-threads.mjs, through `botThreads`, set by
+   * server/room.mjs). A chat with one bot, a routine's room and an incognito chat never do.
+   */
+  answersInThread(m) {
+    if (!m || m.conversation || m.automationId || m.incognito) return false;
+    try { return typeof this.botThreads === "function" ? !!this.botThreads(m) : !!m.botThreads; } catch { return false; }
+  }
+  /** Where a message a step writes goes: into the step's thread (nothing outside threads). */
+  threadOfStep(step) {
+    const s = step?.id ? this.store.get("steps", step.id) || step : step;
+    return s?.replyTo ? { replyTo: s.replyTo } : {};
   }
   /**
    * A message in a conversation, and the turn that answers it. `route: false` or an `origin`
@@ -520,10 +544,19 @@ export class Runtime {
     const prior = this.steps(missionId);
     const working = this.active.has(missionId) && !["completed", "paused", "waiting"].includes(m.status);
     const botId = botIds[0];
+    // A room whose bots answer in threads (server/bot-threads.mjs): the answer to a person's
+    // message (yours, or another person's request) goes into that message's thread, with
+    // everything the turn says on the way (plan, progress, questions, deliverables). A message
+    // already in a thread keeps its thread; what a routine writes is answered where it is.
+    const person = (own && !asked?.origin && !asked?.automationId) || !!asked?.author;
+    const { root, opened: isNew } = threadFor({ thread, person, on: !thread && person && this.answersInThread(m), messageId });
+    const opened = isNew ? root : null;
+    const threadStep = opened ? { replyTo: opened, ownThread: true } : thread ? { replyTo: thread } : {};
     // The memory-review counter counts the person's messages, not a routine's.
     if (own) for (const b of botIds) this.countTurn(b);
-    // Several messages before the bot gets to them: one turn, not one per message.
-    const waitingTurn = !extra && botIds.length === 1 && mode !== "followup" && prior.find((s) => s.kind === "followup" && s.status === "pending" && !hasHistory(s) && !s.chain && !s.capabilities && s.botId === botId && (s.replyTo || null) === (thread || null));
+    // Several messages before the bot gets to them: one turn, not one per message (in thread
+    // mode it answers in the thread of the first of them).
+    const waitingTurn = !extra && botIds.length === 1 && mode !== "followup" && prior.find((s) => s.kind === "followup" && s.status === "pending" && !hasHistory(s) && !s.chain && !s.capabilities && s.botId === botId && ((s.replyTo || null) === (thread || null) || (!!opened && !!s.ownThread)));
     if (waitingTurn) {
       this.store.patch("steps", waitingTurn.id, { request: waitingTurn.request + "\n\nY después escribe: «" + text + "»" + note, ackExtra: [...(waitingTurn.ackExtra || []), messageId], ...(effort ? { effort } : {}), ...(flags ? { suspicious: [...(waitingTurn.suspicious || []), ...flags.suspicious].slice(-20), outsideOrigin: true } : {}) });
       this.store.event(missionId, "user_message", { text: "Mensaje añadido al que ya esperaba respuesta" });
@@ -536,7 +569,7 @@ export class Runtime {
       const ids = new Set(skipped.map((s) => s.id));
       for (const a of this.store.where("approvals", "missionId", missionId).filter((a) => a.status === "pending" && ids.has(a.stepId)))
         this.store.patch("approvals", a.id, { status: "denied", decidedAt: now(), decidedBy: "tú", resolution: "Interrumpido por tu mensaje" });
-      const keys = this.queueTurns(missionId, botIds, [], { request: about + text + note, ackOn: messageId, effort, extra: flags });
+      const keys = this.queueTurns(missionId, botIds, [], { request: about + text + note, ackOn: messageId, effort, extra: { ...(flags || {}), ...threadStep } });
       this.store.patch("missions", missionId, { steps: [...(m.steps || []), ...keys] });
       this.active.get(missionId)?.abort(Object.assign(Error("Interrumpido por tu mensaje."), { code: INTERRUPT_CODE }));
       this.store.event(missionId, "interrupted", { text: "Han parado para atender tu mensaje" });
@@ -549,7 +582,7 @@ export class Runtime {
     const aside = !extra && working && !thread && mode === "steer" && m.mode === "equipo" && !!m.plan?.approved && named.length === 1 && named[0] === "atlas"
       && prior.some((s) => s.kind === "work" && s.status !== "completed");
     if (aside) {
-      const [key] = this.queueTurns(missionId, ["atlas"], prior.filter((s) => s.status === "completed").map((s) => s.key), { request: about + text + note, ackOn: messageId, effort, extra: flags });
+      const [key] = this.queueTurns(missionId, ["atlas"], prior.filter((s) => s.status === "completed").map((s) => s.key), { request: about + text + note, ackOn: messageId, effort, extra: { ...(flags || {}), ...threadStep } });
       this.store.patch("steps", missionId + ":" + key, { aside: true });
       this.store.patch("missions", missionId, { steps: [...(m.steps || []), key] });
       this.store.event(missionId, "user_message", { text: coordinatorName(this.store) + " te responde ahora; el equipo sigue con lo suyo." });
@@ -557,7 +590,7 @@ export class Runtime {
       return;
     }
     // Queue a dependent turn without interrupting a tool call or changing its approval.
-    const keys = this.queueTurns(missionId, botIds, prior.map((s) => s.key), { request: about + text + note, ackOn: messageId, replyTo: thread, effort, extra: extra || flags ? { ...(extra || {}), ...(flags || {}) } : null });
+    const keys = this.queueTurns(missionId, botIds, prior.map((s) => s.key), { request: about + text + note, ackOn: messageId, effort, extra: { ...(extra || {}), ...(flags || {}), ...threadStep } });
     this.store.patch("missions", missionId, {
       steps: [...(m.steps || []), ...keys],
       ...(m.status === "completed" ? { status: "queued", error: null } : {}),
@@ -1645,7 +1678,7 @@ export class Runtime {
       : info.status === "fallback" ? "Sigue con " + (info.to || "el modelo local") : "El proveedor no responde";
     // Handing the turn to the substitute is said once, as one line in the chat or room.
     if (info.status === "fallback" && info.from)
-      this.store.put("messages", { id: id(), missionId, role: "system", botId: bot.id, kind: "activity", stepId, handoff: true,
+      this.store.put("messages", { id: id(), missionId, role: "system", botId: bot.id, kind: "activity", stepId, handoff: true, ...this.threadOfStep({ id: stepId }),
         text: bot.name + " sigue con " + (info.to || "el modelo local") + ": " + info.from + (info.limited ? " ha llegado a su " + info.reason : " no responde (" + info.reason + ")") + ".", at: now() });
     this.setActivity(bot.id, missionId, stepId, "pensando", detail);
     this.store.event(missionId, "retry", { botId: bot.id, text: bot.name + ": " + detail + (info.reason ? " (" + info.reason + ")" : "") });
