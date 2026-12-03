@@ -5,11 +5,12 @@ import { isCloud } from "../../../lib/cloud.js";
 import { navigate } from "../../../lib/router.jsx";
 import { useStore } from "../../../lib/store.jsx";
 import { useHandoffs, useSharedTasks } from "../../../lib/codeshare.js";
-import { C, MONO, HEAD, BTN, CHIP, SR, BotShape, botOf } from "./parts.jsx";
+import { C, MONO, BTN, CHIP, SR, BotShape, botOf } from "./parts.jsx";
 import Composer, { ENGINE_NAME } from "./Composer.jsx";
 import { engineModelGroups, useEngineInstall } from "./EngineModels.jsx";
 import TaskSections, { projectArchiveEntries } from "./ProjectList.jsx";
 import { MenuButton } from "../../Menu.js";
+import PageHeader from "../../PageHeader.jsx";
 import { PeerAvatar } from "../people/PeerAvatar.jsx";
 import { sharedStatus } from "../people/SharedTasks.jsx";
 
@@ -176,18 +177,10 @@ export default function CodeHome({ projects = [], selected = null, onSelect, eng
   const pickProject = (id) => { onSelect(id); setFilter((f) => (f === id ? null : id)); };
   return (
     <div style={{ height: "100%", overflowY: "auto", overscrollBehavior: "contain" }}>
-      <main style={{ maxWidth: "1160px", margin: "0 auto", padding: "44px clamp(20px, 4vw, 48px) 64px", display: "flex", flexDirection: "column", gap: "28px", animation: "fade .35s ease-out" }}>
-        <header style={{ display: "flex", flexWrap: "wrap", alignItems: "flex-end", justifyContent: "space-between", gap: "16px" }}>
-          <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-            <h1 style={{ margin: 0, font: `700 var(--t-headline)/1.15 ${HEAD}`, letterSpacing: "-0.015em" }}>Código</h1>
-            <p style={{ margin: 0, maxWidth: "680px", fontSize: "var(--t-read)", lineHeight: 1.5, color: C.text2 }}>Tus bots programan en una copia aparte de tu proyecto. Ves cada cambio, lo pruebas en la vista previa y decides qué se queda.</p>
-            {cloud ? (
-              <p style={{ margin: 0, maxWidth: "680px", fontSize: "var(--t-ui)", lineHeight: 1.5, color: C.text2 }}>
-                Aquí trabajan en la máquina de tu empresa en la nube, con tu propia clave de API de Anthropic, OpenAI u OpenCode (Ajustes › Tu cuenta de IA). Las suscripciones de Claude y ChatGPT no se pueden usar en un servicio alojado.
-              </p>
-            ) : null}
-          </div>
-          <MenuButton menuLabel="Abrir un proyecto" showTitle={false} disabled={busy} openStyle={{ background: C.track }} style={{ ...BTN.outline, height: "44px", padding: "0 18px", fontSize: "var(--t-body)", fontWeight: 500 }}
+      <main>
+      {/* The place's pill at the top of the panel (components/PageHeader.jsx). */}
+      <PageHeader title="Código" sub="Tus bots programan en una copia aparte de tu proyecto. Ves cada cambio, lo pruebas en la vista previa y decides qué se queda." actions={
+          <MenuButton menuLabel="Abrir un proyecto" showTitle={false} disabled={busy} openStyle={{ background: C.track }} style={{ ...BTN.outline, height: "36px", padding: "0 16px", fontSize: "var(--t-ui)", fontWeight: 500 }}
             items={[
               // Hosted: there is no folder of a computer, only the company's machine in the cloud.
               ...(cloud ? [] : [{ label: "Abrir una carpeta del ordenador", icon: FolderOpen, onSelect: openFolder }]),
@@ -195,8 +188,13 @@ export default function CodeHome({ projects = [], selected = null, onSelect, eng
               { label: "Empezar de cero", icon: Sparkles, hint: cloud ? "En la máquina de tu empresa" : "En Documentos › Colmena", onSelect: () => { setMode("new"); setValue(""); } },
             ]}>
             Abrir un proyecto
-          </MenuButton>
-        </header>
+          </MenuButton>} />
+      <div style={{ maxWidth: "1160px", margin: "0 auto", padding: "24px clamp(20px, 4vw, 48px) 64px", display: "flex", flexDirection: "column", gap: "28px", animation: "fade .35s ease-out" }}>
+        {cloud ? (
+          <p style={{ margin: 0, maxWidth: "680px", fontSize: "var(--t-ui)", lineHeight: 1.5, color: C.text2 }}>
+            Aquí trabajan en la máquina de tu empresa en la nube, con tu propia clave de API de Anthropic, OpenAI u OpenCode (Ajustes › Tu cuenta de IA). Las suscripciones de Claude y ChatGPT no se pueden usar en un servicio alojado.
+          </p>
+        ) : null}
         {mode ? (
           <form onSubmit={confirm} style={{ display: "flex", flexWrap: "wrap", gap: "8px", alignItems: "center", marginTop: "-8px", animation: "rise .25s ease-out" }}>
             <label style={{ flex: "1 1 320px", display: "flex" }}>
@@ -260,6 +258,7 @@ export default function CodeHome({ projects = [], selected = null, onSelect, eng
             {shared.length ? <Shared items={shared} /> : null}
           </aside>
         </div>
+      </div>
       </main>
     </div>
   );

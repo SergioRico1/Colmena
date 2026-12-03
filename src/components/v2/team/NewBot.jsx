@@ -9,6 +9,7 @@ import { SHAPES } from "../Presence.jsx";
 import { TOOL_KEYS, TOOL_LABEL, skillMarkdown } from "../../team/common.jsx";
 import { autonomyLabel, Seg } from "../../v3/team/parts.jsx";
 import { COLORS, ColorPicker, ShapePicker } from "../../team/LookPicker.jsx";
+import PageHeader from "../../PageHeader.jsx";
 
 // Colmena 4 · «Nuevo bot» (design/V3NuevoBot.dc.html, v4 look), a page inside Equipo: three steps —
 // 1 Describe (as to a new colleague; Atlas checks what is missing), 2 Ajusta (name, role,
@@ -127,14 +128,8 @@ export default function NewBot({ onClose, onHired }) {
   const hello = step === 0 ? "Cuéntame qué necesitas y lo preparo." : `Hola, soy ${d?.name || "tu bot"}. ${d?.role ? `Me ocupo de ${d.role.charAt(0).toLowerCase() + d.role.slice(1)}.` : ""} Nunca hago nada irreversible sin tu OK.`;
   const usable = d ? TOOL_KEYS.filter((k) => (d.tools[k] || "none") !== "none") : [];
   return (
-    <main style={{ maxWidth: "1120px", margin: "0 auto", padding: "36px clamp(20px, 4vw, 48px) 48px", display: "flex", flexDirection: "column", gap: "24px" }}>
-      <nav aria-label="Miga" style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "var(--t-ui)", color: "var(--c-text-3)" }}>
-        <a href="/equipo" style={{ color: "var(--c-text-3)" }}>{"Equipo"}</a>
-        <span aria-hidden="true">{"›"}</span>
-        <span style={{ color: "var(--c-text)", fontWeight: "500" }}>{"Nuevo bot"}</span>
-      </nav>
-      <header style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: "16px" }}>
-        <h1 style={{ margin: "0", font: "700 var(--t-headline)/1.15 'Bricolage Grotesque', 'Geist', sans-serif", letterSpacing: "-0.015em" }}>{"Un compañero nuevo"}</h1>
+    <main>
+      <PageHeader title="Un compañero nuevo" sub={<><a href="/equipo" style={{ color: "var(--c-text-3)" }}>{"Equipo"}</a>{" › Nuevo bot"}</>} actions={<>
         <ol aria-label="Pasos" style={{ margin: "0", padding: "4px", listStyle: "none", display: "inline-flex", gap: "2px", borderRadius: "var(--r-pill)", background: "var(--c-chip)" }}>
           {STEPS.map((l, i) => {
             const cur = i === step;
@@ -148,7 +143,8 @@ export default function NewBot({ onClose, onHired }) {
             );
           })}
         </ol>
-      </header>
+      </>} />
+      <div style={{ maxWidth: "1120px", margin: "0 auto", padding: "20px clamp(20px, 4vw, 48px) 48px", display: "flex", flexDirection: "column", gap: "24px" }}>
       <div style={{ display: "flex", flexWrap: "wrap", gap: "22px", alignItems: "flex-start" }}>
         <section aria-label="Formulario" style={{ flex: "999 1 520px", minWidth: "0", display: "flex", flexDirection: "column", gap: "20px", padding: "26px 28px", borderRadius: "var(--r-lg)", background: "var(--c-card)", border: "1px solid var(--c-line)" }}>
           {step === 0 ? (
@@ -326,6 +322,7 @@ export default function NewBot({ onClose, onHired }) {
             <span>{d ? (usable.length ? usable.map((k) => `${TOOL_LABEL[k] || k} (${LEVEL[d.tools[k]] || d.tools[k]})`).join(" · ") : "Sin apps conectadas") : "Las apps que use, al prepararlo"}</span>
           </div>
         </aside>
+      </div>
       </div>
     </main>
   );

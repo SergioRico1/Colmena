@@ -106,11 +106,27 @@ export default function Composer({ task = null, models = [], busy = false, runni
       ) : null}
       {status}
       {mode === "plan" ? <span style={{ display: "block", margin: "0 0 8px 4px", fontSize: "var(--t-caption)", color: C.muted }}><strong style={{ fontWeight: 600, color: C.ink }}>Modo plan</strong> · Bruno propone antes de tocar nada.</span> : null}
-      <div className="c-ring" {...drop} style={{ position: "relative", display: "flex", flexDirection: "column", gap: "6px", padding: "8px 8px 8px 14px", borderRadius: "var(--r-lg)", background: C.white, boxShadow: "var(--c-shadow-pop)" }}>
+      {/* The composer card of every conversation (styles/app-shell.css › .c-composer-card). */}
+      <div className="c-ring c-composer-card" {...drop} style={{ position: "relative", display: "flex", flexDirection: "column", gap: "6px", padding: "10px 10px 8px 14px" }}>
         {extras.menu}
         {extras.chips}
-        <div style={{ display: "flex", alignItems: "flex-end", gap: "4px" }}>
-          <label style={{ flex: 1, minWidth: 0, display: "flex" }}><span style={SR}>{placeholder}</span>{field}</label>
+        <label style={{ minWidth: 0, display: "flex", padding: "0 2px 2px 0" }}><span style={SR}>{placeholder}</span>{field}</label>
+        {/* The card's second row: attach, dictate and the context used (expert mode adds which engine,
+          model, effort and access this task uses), then stop and send, as in every composer card. */}
+        <div style={{ display: "flex", alignItems: "center", gap: "2px", minHeight: "36px", margin: "0 0 0 -6px" }}>
+          {/* «Más»: mode, engine · model, effort and access (the board keeps the line to write clean). */}
+          <MenuButton label="Más opciones: modo, motor y modelo, esfuerzo, acceso" placement="top-start" openStyle={{ background: C.soft }}
+            items={() => optionGroups({ task, mode, onMode, onChange, engines, shown, install, running })}
+            style={{ flex: "none", width: "36px", height: "36px", display: "grid", placeItems: "center", padding: 0, border: 0, borderRadius: "var(--r-sm)", background: "transparent", color: C.muted, cursor: "pointer" }}>
+            <Ellipsis size={17} strokeWidth={2.2} aria-hidden="true" />
+          </MenuButton>
+          <span title={expert && task ? engineLabel + " · esfuerzo " + (EFFORT_LABEL[task.effort] || task.effort || "").toLowerCase() + " · " + (ACCESS_INFO[task.access]?.label || "Su copia").toLowerCase() : undefined}
+            style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: "6px", font: "400 var(--t-caption)/1.4 'Geist Mono', monospace", color: C.muted, overflow: "hidden", whiteSpace: "nowrap" }}>
+            {expert && task ? <><EngineMark engine={task.engine} size={11} /><span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{engineLabel} · {(EFFORT_LABEL[task.effort] || task.effort || "").toLowerCase()} · {(ACCESS_INFO[task.access]?.label || "Su copia").toLowerCase()}</span></> : null}
+          </span>
+          {task?.usage?.used ? <ContextRing used={task.usage.used} max={task.usage.window || 200000} disabled={running} onCompact={onCommand ? () => onCommand("compactar") : null} /> : null}
+          {extras.clip}
+          {mic}
           {running ? (
             <button type="button" onClick={onStop} title="Parar a Bruno (Ctrl+.)" style={{ height: "36px", flex: "none", display: "inline-flex", alignItems: "center", gap: "7px", padding: "0 12px 0 11px", border: 0, borderRadius: "var(--r-pill)", background: "rgb(var(--c-ink-rgb) / .07)", color: C.ink, cursor: "pointer", fontSize: "var(--t-meta)", fontWeight: 500 }}>
               <span aria-hidden="true" style={{ width: "10px", height: "10px", borderRadius: "var(--r-xs)", background: C.ink }} />Parar
@@ -120,23 +136,6 @@ export default function Composer({ task = null, models = [], busy = false, runni
             <ArrowUp size={16} strokeWidth={2.4} aria-hidden="true" />
           </button>
         </div>
-      </div>
-      {/* Beneath the line: attach, dictate and the context used; expert mode adds which engine,
-          model, effort and access this task uses (detail beneath, nothing moves). */}
-      <div style={{ display: "flex", alignItems: "center", gap: "2px", minHeight: "36px", margin: "4px 0 -8px -2px" }}>
-            {/* «Más»: mode, engine · model, effort and access (the board keeps the line to write clean). */}
-            <MenuButton label="Más opciones: modo, motor y modelo, esfuerzo, acceso" placement="top-start" openStyle={{ background: C.soft }}
-              items={() => optionGroups({ task, mode, onMode, onChange, engines, shown, install, running })}
-              style={{ flex: "none", width: "36px", height: "36px", display: "grid", placeItems: "center", padding: 0, border: 0, borderRadius: "var(--r-sm)", background: "transparent", color: C.muted, cursor: "pointer" }}>
-              <Ellipsis size={17} strokeWidth={2.2} aria-hidden="true" />
-            </MenuButton>
-        <span title={expert && task ? engineLabel + " · esfuerzo " + (EFFORT_LABEL[task.effort] || task.effort || "").toLowerCase() + " · " + (ACCESS_INFO[task.access]?.label || "Su copia").toLowerCase() : undefined}
-          style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: "6px", font: "400 var(--t-caption)/1.4 'Geist Mono', monospace", color: C.muted, overflow: "hidden", whiteSpace: "nowrap" }}>
-          {expert && task ? <><EngineMark engine={task.engine} size={11} /><span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{engineLabel} · {(EFFORT_LABEL[task.effort] || task.effort || "").toLowerCase()} · {(ACCESS_INFO[task.access]?.label || "Su copia").toLowerCase()}</span></> : null}
-        </span>
-        {task?.usage?.used ? <ContextRing used={task.usage.used} max={task.usage.window || 200000} disabled={running} onCompact={onCommand ? () => onCommand("compactar") : null} /> : null}
-        {extras.clip}
-        {mic}
       </div>
     </form>
   );

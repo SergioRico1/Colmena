@@ -18,7 +18,8 @@ import { needsOf } from "../components/v2/needs.js";
 import EquipoBot from "./EquipoBot.jsx";
 import { aiConnected } from "../lib/aiAccount.js";
 import { C, line } from "../lib/theme.js";
-import { B, CARD, H1, LEAD, H2, COUNT, TAG, ONE } from "../lib/ui4.js";
+import { B, CARD, H2, COUNT, TAG, ONE } from "../lib/ui4.js";
+import PageHeader from "../components/PageHeader.jsx";
 
 // Colmena 4 · «Equipo» (design/V3Equipo.dc.html in the v4 look): who works with you. Your bots as
 // cards (BotFace at 48 with its state, autonomy, what each is doing; «Hablar» and «Ficha»), «Un bot nuevo», and the people
@@ -67,22 +68,17 @@ function Team({ query = {} }) {
   const inviteTo = current?.admin ? { kind: "team", team: { id: current.id, name: current.name, admin: true } } : null;
   return (
     <Shell active="equipo" background="var(--c-app)">
-      <main style={{ maxWidth: "1180px", margin: "0 auto", padding: "28px clamp(20px, 3.4vw, 40px) 56px", display: "flex", flexDirection: "column", gap: "28px" }}>
-        <header style={{ display: "flex", flexWrap: "wrap", alignItems: "flex-start", justifyContent: "space-between", gap: "12px 16px" }}>
-          <div style={{ minWidth: 0 }}>
-            <h1 style={H1}>{"Equipo"}</h1>
-            <p style={LEAD}>{hosted ? "Quién trabaja contigo: las personas de tu empresa y los bots." : "Quién trabaja contigo: tus bots y las personas con las que te conectas."}</p>
-          </div>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
-            {hosted
-              ? <a href="/empresa#personas" target="_self" className="u4-sec" style={{ ...B.secondary, ...B.lg }}><UserPlus size={16} />{"Invitar"}</a>
-              : <button type="button" onClick={() => setInvite(true)} className="u4-sec" style={{ ...B.secondary, ...B.lg }}><UserPlus size={16} />{"Invitar"}</button>}
-            <a href="/equipo/nuevo" className="u4-pri" style={{ ...B.primary, ...B.lg }}>
-              <Plus size={16} weight="bold" />
-              {"Nuevo bot"}
-            </a>
-          </div>
-        </header>
+      <main>
+      <PageHeader title="Equipo" sub={hosted ? "Quién trabaja contigo: las personas de tu empresa y los bots." : "Quién trabaja contigo: tus bots y las personas con las que te conectas."} actions={<>
+        {hosted
+          ? <a href="/empresa#personas" target="_self" className="u4-sec" style={{ ...B.secondary, ...B.lg }}><UserPlus size={16} />{"Invitar"}</a>
+          : <button type="button" onClick={() => setInvite(true)} className="u4-sec" style={{ ...B.secondary, ...B.lg }}><UserPlus size={16} />{"Invitar"}</button>}
+        <a href="/equipo/nuevo" className="u4-pri" style={{ ...B.primary, ...B.lg }}>
+          <Plus size={16} weight="bold" />
+          {"Nuevo bot"}
+        </a>
+      </>} />
+      <div style={{ maxWidth: "1180px", margin: "0 auto", padding: "20px clamp(20px, 3.4vw, 40px) 56px", display: "flex", flexDirection: "column", gap: "28px" }}>
         {/* Your team as everyone in it sees it: people, roles and each one's bots (or «Solo tú»). */}
         {hosted ? <CompanyPeople cloud={store.cloud} /> : <TeamSection />}
         <section aria-labelledby="bots-t" style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
@@ -100,6 +96,7 @@ function Team({ query = {} }) {
           </div>
         </section>
         {hosted ? null : <EquipoPeople peers={peers} />}
+      </div>
       </main>
       {invite ? <InviteSheet context={inviteTo} onClose={() => setInvite(false)} /> : null}
     </Shell>

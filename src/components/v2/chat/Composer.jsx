@@ -72,10 +72,11 @@ export default function Composer({ value, onChange, onKeyDown, onSubmit, placeho
         {(rec || trans) && d.where?.fallback ? <p role="note" style={{ margin: "0 0 8px", fontSize: "var(--t-meta)", lineHeight: 1.45, color: "var(--c-text-2)", textAlign: "right" }}>{d.where.note}</p> : null}
         {rec || trans ? null : chipRow}
         <div style={{ position: "relative" }}>{menu}</div>
-        <div className="v4-cbox" style={{ position: "relative", transition: "background .3s ease", ...(rec ? { background: "var(--c-btn)", borderColor: "var(--c-btn)", color: "var(--c-btn-text)" } : null) }}>
-          {drop?.dragging ? <div aria-hidden="true" style={{ ...dropOverlay, borderRadius: "var(--r-md)" }}>{"Suelta aquí para adjuntar"}</div> : null}
+        {/* The room's composer card (styles/app-shell.css › .c-composer-card): what you write on the first row, the buttons on the second. */}
+        <div className="v4-cbox c-composer-card" data-rec={rec ? "true" : undefined} style={{ position: "relative", transition: "background .3s ease", ...(rec ? { background: "var(--c-btn)", borderColor: "var(--c-btn)", color: "var(--c-btn-text)" } : null) }}>
+          {drop?.dragging ? <div aria-hidden="true" style={{ ...dropOverlay, borderRadius: "var(--r-xl)" }}>{"Suelta aquí para adjuntar"}</div> : null}
           {rec ? (
-            <div role="status" style={{ flex: "1", minWidth: 0, display: "flex", alignItems: "center", gap: "14px", minHeight: "36px", padding: "0 0 0 8px", animation: "fade .2s ease-out" }}>
+            <div role="status" style={{ flex: "1", minWidth: 0, display: "flex", alignItems: "center", gap: "14px", minHeight: "72px", padding: "0 0 0 8px", animation: "fade .2s ease-out" }}>
               <span aria-hidden="true" style={{ width: "10px", height: "10px", flex: "none", borderRadius: "var(--r-circle)", background: "var(--c-close)", animation: "halo 1.4s ease-out infinite", transform: live ? `scale(${1 + d.level * 0.5})` : undefined, transition: "transform .1s linear" }} />
               {live ? <LiveWords d={d} dark style={{ flex: "1", fontSize: "var(--t-read)", lineHeight: "32px" }} /> : (
                 <span aria-hidden="true" style={{ flex: "1", minWidth: "0", height: "32px", display: "flex", alignItems: "center", gap: "3px", overflow: "hidden" }}>
@@ -88,7 +89,7 @@ export default function Composer({ value, onChange, onKeyDown, onSubmit, placeho
               <button type="button" onClick={d.stop} aria-label="Dejar de dictar" className="v4-send" style={{ background: "var(--c-btn-text)", color: "var(--c-btn)" }}><span aria-hidden="true" style={{ width: "12px", height: "12px", borderRadius: "var(--r-xs)", background: "var(--c-btn)" }} /></button>
             </div>
           ) : trans ? (
-            <div role="status" style={{ flex: "1", minWidth: 0, display: "flex", alignItems: "center", gap: "12px", minHeight: "36px", padding: "0 8px", animation: "fade .2s ease-out" }}>
+            <div role="status" style={{ flex: "1", minWidth: 0, display: "flex", alignItems: "center", gap: "12px", minHeight: "72px", padding: "0 8px", animation: "fade .2s ease-out" }}>
               <span aria-hidden="true" style={{ width: "18px", height: "18px", borderRadius: "var(--r-circle)", border: "2px solid rgb(var(--c-ink-rgb) / .15)", borderTopColor: "var(--c-text)", animation: "spin .8s linear infinite" }} />
               <span style={{ fontSize: "var(--t-read)", fontWeight: "500", background: "linear-gradient(90deg, var(--c-text-3) 0%, var(--c-text-3) 35%, var(--c-text) 50%, var(--c-text-3) 65%, var(--c-text-3) 100%)", backgroundSize: "200% 100%", WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent", animation: "shimmer 2s linear infinite" }}>{"Pasando tu voz a texto…"}</span>
               <EngineTag where={d.where} note={false} />
@@ -101,6 +102,8 @@ export default function Composer({ value, onChange, onKeyDown, onSubmit, placeho
               </button>
             ) : null}
             <EmojiButton onPick={insertAtCaret} />
+            {/* The text takes the first row (order −1); this pushes the rest of the second row to the right. */}
+            <span aria-hidden="true" style={{ flex: "1 1 0" }} />
             <label style={{ flex: "1 1 auto", display: "flex", position: "relative", minWidth: 0, alignSelf: "center" }}>
               <span style={{ position: "absolute", width: "1px", height: "1px", overflow: "hidden", clip: "rect(0 0 0 0)" }}>{label}</span>
               {pills ? <MentionMirror ref={mirror} value={value} bots={mentionBots} style={{ padding: "5px 6px", fontSize: "var(--t-read)", lineHeight: "1.4", fontFamily: "inherit" }} /> : null}

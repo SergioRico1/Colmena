@@ -1351,7 +1351,7 @@ export function RoomComposer({ mission, bots, memberIds, variant = "sala", typin
         </div>
       ) : null}
       {/* One bar (design/v4 › .cbox): who it is for · attach, emoji · the text · dictation, send. */}
-      <div className="v4-cbox" style={{ position: "relative" }}>{drop.dragging && !shared ? <div aria-hidden="true" style={{ ...dropOverlay, borderRadius: "var(--r-md)" }}>Suelta aquí para adjuntar</div> : null}
+      <div className="v4-cbox c-composer-card" style={{ position: "relative" }}>{drop.dragging && !shared ? <div aria-hidden="true" style={{ ...dropOverlay, borderRadius: "var(--r-md)" }}>Suelta aquí para adjuntar</div> : null}
         {/* Parts picked on the canvas: inside the card, on their own row above the text. */}
         {regions.length ? <div className="sala-regions">
             {regions.map((r) => (
@@ -1423,7 +1423,7 @@ export function RoomComposer({ mission, bots, memberIds, variant = "sala", typin
 /** A side panel on its own (an <aside> with its edge) or as a tab of the SideDock («bare»). */
 function PanelFrame({ bare, label, style, children }) {
   if (bare) return <div aria-label={label} style={{ flex: "1 1 auto", display: "flex", flexDirection: "column", minHeight: "100%" }}>{children}</div>;
-  return <aside aria-label={label} className="c-panel" style={style}>{children}</aside>;
+  return <aside aria-label={label} className="c-slide-in" style={style}>{children}</aside>;
 }
 
 function PanelHead({ title, sub, onClose, closeLabel }) {

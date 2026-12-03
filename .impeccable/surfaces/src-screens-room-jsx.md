@@ -2,7 +2,7 @@
 version: 1
 slug: "src-screens-room-jsx"
 primary_target: "src/screens/Room.jsx"
-related_targets: ["src/styles/room-shell.css","src/components/room/LivePanel.jsx","src/components/room/CanvasFrame.jsx","src/components/room/BotTalk.jsx"]
+related_targets: ["src/styles/room.css","src/styles/app-shell.css","src/components/PageHeader.jsx","src/components/v2/Shell.jsx","src/components/room/LivePanel.jsx","src/components/room/CanvasFrame.jsx","src/components/room/BotTalk.jsx"]
 ---
 
 # La sala (room): chat + live panel on floating panels

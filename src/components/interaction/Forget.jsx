@@ -60,7 +60,7 @@ export function ForgetDialog({ missionId, title, onClose, onDone }) {
   );
   return (
     <div onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }} style={{ position: "fixed", inset: 0, zIndex: 60, background: "rgba(18, 19, 26, 0.55)", display: "flex", justifyContent: "center", alignItems: "flex-start", padding: "96px 16px 32px" }}>
-      <div ref={box} tabIndex={-1} data-autofocus="" role="dialog" aria-modal="true" aria-labelledby="olvidar-t" style={{ width: "min(560px, 100%)", maxHeight: "calc(100vh - 128px)", background: "var(--c-card)", border: "0", borderRadius: "var(--r-xl)", overflow: "hidden", display: "flex", flexDirection: "column", color: "var(--c-text)" }}>
+      <div className="c-dialog" ref={box} tabIndex={-1} data-autofocus="" role="dialog" aria-modal="true" aria-labelledby="olvidar-t" style={{ width: "min(560px, 100%)", maxHeight: "calc(100vh - 128px)", background: "var(--c-card)", border: "0", borderRadius: "var(--r-xl)", overflow: "hidden", display: "flex", flexDirection: "column", color: "var(--c-text)" }}>
         <div style={{ padding: "20px 22px 14px", borderBottom: "1px solid rgb(var(--c-ink-rgb) / .06)", display: "flex", flexDirection: "column", gap: "6px" }}>
           <span style={{ font: "500 var(--t-caption)/1 'Geist Mono', monospace", letterSpacing: "0.06em", textTransform: "uppercase", color: "var(--c-text-3)" }}>{title ? `«${title}»` : "Esta misión"}</span>
           <h2 id="olvidar-t" style={{ margin: "0", font: "600 var(--t-heading)/1.15 'Bricolage Grotesque', sans-serif", letterSpacing: "-0.02em" }}>{"Olvidar lo aprendido aquí"}</h2>

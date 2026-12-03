@@ -16,7 +16,7 @@ export function InvSheet({ id, title, sub = null, width = 560, onClose, foot = n
   const box = useDialogFocus({ onEscape: onClose });
   return (
     <div className="inv-veil" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <section ref={box} role="dialog" aria-modal="true" aria-labelledby={id} className="inv-card" style={{ "--inv-w": width + "px" }}>
+      <section ref={box} role="dialog" aria-modal="true" aria-labelledby={id} className="c-dialog inv-card" style={{ "--inv-w": width + "px" }}>
         <div className="inv-head">
           <div style={{ minWidth: 0 }}>
             <h2 id={id}>{title}</h2>

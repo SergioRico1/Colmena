@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { RotateCw } from "../components/Icon.js";
 import Shell from "../components/v2/Shell.jsx";
+import PageHeader from "../components/PageHeader.jsx";
 import { BotPresence } from "../components/v2/Presence.jsx";
 import { ChoiceCard, NeedCard } from "../components/v2/NeedCard.jsx";
 import { BotDot } from "../components/v3/TrabajoHeader.jsx";
@@ -137,14 +138,15 @@ export default function Encargo({ params = {} }) {
 
   return (
     <Shell active="trabajo" background="var(--c-app)">
-      <main style={{ maxWidth: "1160px", margin: "0 auto", padding: "36px clamp(20px, 4vw, 48px) 64px", display: "flex", flexDirection: "column", gap: "26px" }}>
-        <nav aria-label="Miga" style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "var(--t-ui)", color: "var(--c-text-3)", minWidth: 0 }}>
-          <a href="/trabajo" onClick={go("/trabajo")} style={{ color: "var(--c-text-3)" }}>Trabajo</a><span aria-hidden="true">›</span>
-          <a href="/trabajo/tareas" onClick={go("/trabajo/tareas")} style={{ color: "var(--c-text-3)" }}>Tareas</a><span aria-hidden="true">›</span>
-          <span style={{ color: "var(--c-text)", fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{m.title}</span>
-        </nav>
-
-        <header style={{ display: "flex", flexWrap: "wrap", alignItems: "flex-end", justifyContent: "space-between", gap: "16px" }}>
+      <main>
+      {/* The task's name in the pill at the top of the panel (components/PageHeader.jsx), with where it lives and what you can do. */}
+      <PageHeader title={m.title} sub={<><a href="/trabajo" onClick={go("/trabajo")} style={{ color: "var(--c-text-3)" }}>Trabajo</a>{" › "}<a href="/trabajo/tareas" onClick={go("/trabajo/tareas")} style={{ color: "var(--c-text-3)" }}>Tareas</a></>} actions={<>
+        {finished ? null : <button type="button" disabled={control.busy} onClick={toggle} style={{ height: "36px", padding: "0 14px", border: "1px solid rgb(var(--c-ink-rgb) / .16)", borderRadius: "var(--r-sm)", background: "var(--c-card)", fontSize: "var(--t-ui)", fontWeight: 500, cursor: control.busy ? "wait" : "pointer" }}>{paused ? "Reanudar" : "Pausar la tarea"}</button>}
+        {task && !m.automationId ? <button type="button" disabled={moving.busy} onClick={toRooms} style={{ height: "36px", padding: "0 14px", border: "1px solid rgb(var(--c-ink-rgb) / .16)", borderRadius: "var(--r-sm)", background: "var(--c-card)", fontSize: "var(--t-ui)", fontWeight: 500, cursor: moving.busy ? "wait" : "pointer" }}>Mover a Salas</button> : null}
+        <a href={talk} onClick={go(talk)} style={{ height: "36px", padding: "0 14px", display: "inline-flex", alignItems: "center", borderRadius: "var(--r-sm)", background: "var(--c-btn)", color: "var(--c-btn-text)", fontSize: "var(--t-ui)", fontWeight: 600 }}>Hablar con el equipo</a>
+      </>} />
+      <div style={{ maxWidth: "1160px", margin: "0 auto", padding: "24px clamp(20px, 4vw, 48px) 64px", display: "flex", flexDirection: "column", gap: "26px" }}>
+        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "flex-end", justifyContent: "space-between", gap: "16px" }}>
           <div style={{ flex: "1 1 480px", minWidth: 0, display: "flex", flexDirection: "column", gap: "10px" }}>
             <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "10px" }}>
               <span role="status" style={{ height: "28px", padding: "0 12px", display: "inline-flex", alignItems: "center", gap: "7px", borderRadius: "var(--r-pill)", background: state.bg, fontSize: "var(--t-meta)", fontWeight: 600, color: state.ink }}>
@@ -154,19 +156,13 @@ export default function Encargo({ params = {} }) {
               {goal ? <span style={{ fontSize: "var(--t-ui)", color: "var(--c-text-3)" }}>Objetivo: <a href={`/trabajo/objetivos/${goal.id}`} onClick={go(`/trabajo/objetivos/${goal.id}`)} style={{ color: "var(--c-accent-ink)" }}>{goal.title}</a></span> : null}
               {expert ? <span style={{ font: "400 var(--t-caption)/1 'Geist Mono', monospace", color: "var(--c-text-3)" }}>{`${m.id} · ${m.mode} · ${m.status}`}</span> : null}
             </div>
-            <h1 style={{ margin: 0, font: "700 var(--t-headline)/1.15 'Bricolage Grotesque', 'Geist', sans-serif", letterSpacing: "-0.015em", overflowWrap: "anywhere" }}>{m.title}</h1>
             <p style={{ margin: 0, fontSize: "var(--t-read)", color: "var(--c-text-2)" }}>
               {m.automationId ? "La lanzó una rutina" : "Lo pediste"}
               {finished ? ` · terminada ${dayTime(m.completedAt).toLowerCase()}` : due ? ` · entrega ${due}` : " · sin fecha de entrega"}
               {m.room && !task ? <>{" · en "}<a href={`/sala/${m.id}`} onClick={go(`/sala/${m.id}`)} style={{ color: "var(--c-accent-ink)" }}>{"#" + m.room}</a></> : null}
             </p>
           </div>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
-            {finished ? null : <button type="button" disabled={control.busy} onClick={toggle} style={{ height: "36px", padding: "0 14px", border: "1px solid rgb(var(--c-ink-rgb) / .16)", borderRadius: "var(--r-sm)", background: "var(--c-card)", fontSize: "var(--t-ui)", fontWeight: 500, cursor: control.busy ? "wait" : "pointer" }}>{paused ? "Reanudar" : "Pausar la tarea"}</button>}
-            {task && !m.automationId ? <button type="button" disabled={moving.busy} onClick={toRooms} style={{ height: "36px", padding: "0 14px", border: "1px solid rgb(var(--c-ink-rgb) / .16)", borderRadius: "var(--r-sm)", background: "var(--c-card)", fontSize: "var(--t-ui)", fontWeight: 500, cursor: moving.busy ? "wait" : "pointer" }}>Mover a Salas</button> : null}
-            <a href={talk} onClick={go(talk)} style={{ height: "36px", padding: "0 14px", display: "inline-flex", alignItems: "center", borderRadius: "var(--r-sm)", background: "var(--c-btn)", color: "var(--c-btn-text)", fontSize: "var(--t-ui)", fontWeight: 600 }}>Hablar con el equipo</a>
-          </div>
-        </header>
+        </div>
         {moving.error ? <p role="alert" style={{ margin: "-14px 0 0", fontSize: "var(--t-ui)", color: "var(--c-error)" }}>{moving.error}</p> : null}
         {control.error ? <p role="alert" style={{ margin: "-14px 0 0", fontSize: "var(--t-ui)", color: "var(--c-error)" }}>{control.error}</p> : null}
 
@@ -323,6 +319,7 @@ export default function Encargo({ params = {} }) {
             ) : null}
           </aside>
         </div>
+      </div>
       </main>
     </Shell>
   );

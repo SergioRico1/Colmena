@@ -59,7 +59,7 @@ import { currentBreakpoint } from "../lib/breakpoint.js";
 import MessagesSkeleton from "../components/v2/chat/MessagesSkeleton.jsx";
 import LivePanel, { rememberLiveClosed } from "../components/room/LivePanel.jsx";
 import { botClashes, handoffs } from "../lib/liveRoom.js";
-import "../styles/room-shell.css";
+import "../styles/room.css";
 
 // The one room screen (docs/PLAN-equipo-y-salas.md, scope 3; docs/CONTRACT.md §18): every room,
 // private or with people, at /sala/:id. A room is the parent of a sala of your bots (a mission,
@@ -514,15 +514,15 @@ function Room({ id, query }) {
       <OpenBot.Provider value={openBot}>
       <OpenPerson.Provider value={shared ? openPerson : null}>
       <PlusWhere.Provider value={plusWhere}>
-      <Shell active="chats" scroll={false} background="var(--c-app)">
-        <div className="sala-shell">
-          <main className="sala-chat" aria-label={taskTalk ? "Conversación de la tarea " + taskTalk.title : "Sala " + title}>
+      <Shell active="chats" split>
+        <div className="c-split">
+          <main className="c-panel c-grow sala-chat" aria-label={taskTalk ? "Conversación de la tarea " + taskTalk.title : "Sala " + title}>
             <Announcer text={news} />
             {ready2 ? (
               <>
-                <header className="sala-top">
-                  {/* A pill inside the panel (styles/room-shell.css). On a phone the name takes the first line and its buttons the second. */}
-                  <div className="sala-pill r-wrap">
+                <header className="c-pill-header">
+                  {/* A pill inside the panel (styles/app-shell.css). On a phone the name takes the first line and its buttons the second. */}
+                  <div className="c-pill r-wrap">
                     <div className="r-grow" style={{ flex: "1 1 auto", minWidth: 0, display: "flex", alignItems: "center", gap: "12px", marginRight: "auto", WebkitAppRegion: "no-drag" }}>
                       {renaming !== null ? (
                         <form onSubmit={saveName} style={{ display: "flex", alignItems: "center", gap: "8px" }}>
@@ -539,7 +539,7 @@ function Room({ id, query }) {
                         <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>{taskTalk ? `Conversación de la tarea «${taskTalk.title}»` : title}</span>
                       </h1>}
                       {renaming !== null ? null : (
-                        <span className="r-hide-phone rh-sub" style={{ flex: "1 1 auto", minWidth: 0, paddingLeft: "12px", borderLeft: "1px solid var(--c-line)", fontSize: "var(--t-meta)", color: "var(--c-text-3)" }}>
+                        <span className="r-hide-phone rh-sub" style={{ flex: "1 1 auto", minWidth: 0, paddingLeft: "12px", borderLeft: "1px solid rgb(var(--c-ink-rgb) / .1)", fontSize: "var(--t-meta)", color: "var(--c-text-3)" }}>
                           {/* Up to two lines, the whole of it on hover and to a screen reader (it is all in the page). */}
                           <span title={subtitle} style={{ display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", lineHeight: 1.4 }}>
                             {taskTalk ? <>{"Lo que habláis tú y los bots sobre esta tarea · "}<a href={`/encargo/${encodeURIComponent(missionId)}`}>{"volver a la tarea"}</a></> : <>

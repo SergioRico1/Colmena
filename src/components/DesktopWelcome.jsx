@@ -62,7 +62,7 @@ export default function DesktopWelcome({ bridge }) {
   return (
     <div style={{ position: "fixed", inset: 0, zIndex: 60, background: "rgba(18, 19, 26, 0.55)", display: "flex", justifyContent: "center", alignItems: "flex-start", padding: "96px 16px 32px" }}
       onKeyDown={(e) => { if (e.key === "Escape") close(); }}>
-      <div ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="bienvenida-escritorio-t"
+      <div className="c-dialog" ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="bienvenida-escritorio-t"
         style={{ width: "min(520px, 100%)", background: "var(--c-card)", borderRadius: "var(--r-xl)", boxShadow: "0 24px 64px rgb(0 0 0 / .25)", display: "flex", flexDirection: "column", gap: "14px", padding: "24px 24px 20px", outline: "none", animation: "rise .25s ease-out" }}>
         <span style={{ font: "500 var(--t-caption)/1 'Geist Mono', monospace", letterSpacing: "0.06em", textTransform: "uppercase", color: "var(--c-text-3)" }}>{`${s.kicker} · ${step + 1} de ${steps.length}`}</span>
         <h2 id="bienvenida-escritorio-t" style={{ margin: 0, font: "600 var(--t-heading)/1.15 'Bricolage Grotesque', sans-serif", letterSpacing: "-0.02em" }}>{s.title}</h2>

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, Check, Search } from "../components/Icon.js";
 import Shell from "../components/v2/Shell.jsx";
-import TrabajoHeader, { BotDot, trabajoMain } from "../components/v3/TrabajoHeader.jsx";
+import TrabajoHeader, { BotDot, TrabajoTop, trabajoMain } from "../components/v3/TrabajoHeader.jsx";
 import { botsAlt } from "../lib/alt.js";
 import { useAction, useStore } from "../lib/store.jsx";
 import { post } from "../lib/api.js";
@@ -177,8 +177,10 @@ export default function Tareas({ query = {} }) {
 
   return (
     <Shell active="trabajo" background="var(--c-app)">
-      <main style={trabajoMain()}>
-        <TrabajoHeader tab="tareas" action={{ label: "Nueva tarea", onClick: () => setCreating(true) }} />
+      <main>
+      <TrabajoHeader action={{ label: "Nueva tarea", onClick: () => setCreating(true) }} />
+      <div style={trabajoMain()}>
+        <TrabajoTop tab="tareas" />
 
         {creating ? <NewTask team={team} initial={typeof query.texto === "string" ? query.texto.slice(0, 1000) : ""} onClose={() => { setCreating(false); if (query.nueva) navigate("/trabajo", { replace: true }); }} /> : null}
 
@@ -263,6 +265,7 @@ export default function Tareas({ query = {} }) {
             )) : <p style={{ margin: 0, padding: "16px", borderTop: line(), fontSize: "var(--t-ui)", color: C.text3 }}>{q || botId ? "Ninguna tarea coincide." : "Aún no hay tareas. Pide algo con «Nueva tarea»."}</p>}
           </div>
         ) : null}
+      </div>
       </main>
     </Shell>
   );

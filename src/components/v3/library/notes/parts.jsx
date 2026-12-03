@@ -42,7 +42,7 @@ export function Dialog({ title, onClose = null, width = "520px", children, foote
   const box = useDialogFocus({ onEscape: onClose || undefined });
   return (
     <div onMouseDown={(e) => { if (onClose && e.target === e.currentTarget) onClose(); }} style={{ position: "fixed", inset: 0, zIndex: 60, display: "grid", placeItems: "center", padding: "40px 20px", background: "var(--c-scrim)", WebkitBackdropFilter: "blur(10px)", backdropFilter: "blur(10px)", animation: "fade .25s ease-out" }}>
-      <div ref={box} role="dialog" aria-modal="true" aria-labelledby={id} tabIndex={-1} style={{ width: `min(${width}, 100%)`, maxHeight: "100%", overflow: "auto", display: "flex", flexDirection: "column", gap: "16px", padding: "28px", background: "var(--c-card)", border: "1px solid var(--c-line)", borderRadius: "var(--r-lg)", animation: "sheet .45s cubic-bezier(.2,.8,.2,1)" }}>
+      <div className="c-dialog" ref={box} role="dialog" aria-modal="true" aria-labelledby={id} tabIndex={-1} style={{ width: `min(${width}, 100%)`, maxHeight: "100%", overflow: "auto", display: "flex", flexDirection: "column", gap: "16px", padding: "28px", background: "var(--c-card)", border: "1px solid var(--c-line)", borderRadius: "var(--r-lg)", animation: "sheet .45s cubic-bezier(.2,.8,.2,1)" }}>
         <h2 id={id} style={{ margin: 0, font: "600 var(--t-heading)/1.15 'Bricolage Grotesque', sans-serif", letterSpacing: "-0.025em", overflowWrap: "anywhere" }}>{title}</h2>
         {children}
         {footer ? <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "flex-end", gap: "8px", marginTop: "4px" }}>{footer}</div> : null}

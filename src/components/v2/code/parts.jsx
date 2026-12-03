@@ -94,6 +94,11 @@ export const CODE_CSS = `
 .code-flash{animation:c-reveal 1.6s ease-out}
 .code-chat>.c-panel-resize::before{content:"";position:absolute;top:0;bottom:0;left:-7px;width:24px}
 .code-chip-label{overflow:hidden;text-overflow:ellipsis}
+/* A narrow chat panel: the header's secondary buttons keep only their icon (each has its name as aria-label). */
+@container codechat (max-width:640px){.code-lbl{display:none}}
+/* … and the pill takes two rows: the title the whole first one, the buttons the second, on the
+   right. Its height follows only the panel's width, never a turn. */
+@container codechat (max-width:640px){.code-pill{flex-wrap:wrap;row-gap:6px;padding:8px 6px 6px 16px!important;border-radius:var(--r-xl)!important}.code-pill > h1{flex:1 1 100%!important;max-width:100%}.code-pill > .c-pill-acts{margin-left:auto}}
 @media (max-width: 1100px){[data-codepanel]{display:none!important}.code-chat{flex:1 1 auto!important;width:auto!important;max-width:none!important;border-right:0!important}}
 `;
 

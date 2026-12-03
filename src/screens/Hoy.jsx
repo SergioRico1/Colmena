@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, Circle, LayoutGrid, Play, Pause, ArrowUp, ChevronDown, Paperclip, X } from "../components/Icon.js";
 import BotFace from "../components/BotFace.jsx";
 import Shell from "../components/v2/Shell.jsx";
+import PageHeader from "../components/PageHeader.jsx";
 import { botAlt } from "../lib/alt.js";
 import { needsOf } from "../components/v2/needs.js";
 import { ApprovalNeed, ChoiceNeed, DelegatedNeed, ErrandNeed, GroupNeed, WatchNeed, recentlyDone } from "../components/v3/dia/Needs.jsx";
@@ -25,7 +26,7 @@ import { PlanLimitNotice } from "../components/v2/LimitNotice.jsx";
 import { scrollBehavior } from "../lib/motion.js";
 import { pauseLine } from "../lib/pauseReason.js";
 import { C, line } from "../lib/theme.js";
-import { B, CARD, H1, H2, SEC, COUNT, MORE, SIDE_H, ONE, TRACK, WAIT_COUNT, fill } from "../lib/ui4.js";
+import { B, CARD, H2, SEC, COUNT, MORE, SIDE_H, ONE, TRACK, WAIT_COUNT, fill } from "../lib/ui4.js";
 import { setupSteps } from "../lib/setupSteps.js";
 import { aiConnected } from "../lib/aiAccount.js";
 import { elapsed, workingNow } from "../lib/workingNow.js";
@@ -203,16 +204,9 @@ export default function Hoy() {
 
   return (
     <Shell active="inicio" background="var(--c-app)">
-      <main style={{ maxWidth: "1180px", margin: "0 auto", padding: "28px clamp(20px, 3.4vw, 40px) 56px", display: "flex", flexWrap: "wrap", alignItems: "flex-start", gap: "32px 40px" }}>
-        <div style={{ flex: "1 1 560px", minWidth: 0, maxWidth: "760px", display: "flex", flexDirection: "column", gap: "28px" }}>
-          <header style={{ display: "flex", flexWrap: "wrap", alignItems: "flex-start", gap: "12px 16px" }}>
-            <div style={{ flex: "1 1 320px", minWidth: 0 }}>
-              <h1 style={H1}>{hello}</h1>
-              <p style={{ margin: "6px 0 0", fontSize: "var(--t-ui)", color: C.text3 }}>
-                {line1.map((part, i) => <span key={i}>{i ? " · " : ""}{part}</span>)}
-              </p>
-            </div>
-            <span style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "6px" }}>
+      <main>
+      {/* The greeting and the day in the pill at the top of the panel (components/PageHeader.jsx). */}
+      <PageHeader title={hello} sub={line1.map((part, i) => <span key={i}>{i ? " · " : ""}{part}</span>)} actions={<>
               {/* The live blocks you pinned have their own page; here it is one click away. */}
               <a href="/panel" className="u4-ghost" onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); navigate("/panel"); }} style={B.ghost}>
                 <LayoutGrid size={16} aria-hidden="true" />{"Panel"}{blocks.length ? <span style={{ color: C.text3, fontVariantNumeric: "tabular-nums" }}>{blocks.length}</span> : null}
@@ -220,9 +214,9 @@ export default function Hoy() {
               <button type="button" className="u4-ghost" onClick={togglePause} style={B.ghost}>
                 {paused ? <><Play size={16} aria-hidden="true" />{"Reanudar al equipo"}</> : <><Pause size={16} aria-hidden="true" />{"Pausar a todo el equipo"}</>}
               </button>
-            </span>
-          </header>
-
+      </>} />
+      <div style={{ maxWidth: "1180px", margin: "0 auto", padding: "20px clamp(20px, 3.4vw, 40px) 56px", display: "flex", flexWrap: "wrap", alignItems: "flex-start", gap: "32px 40px" }}>
+        <div style={{ flex: "1 1 560px", minWidth: 0, maxWidth: "760px", display: "flex", flexDirection: "column", gap: "28px" }}>
           {/* System notices, in neutral: «Sin cuenta de IA» and the plan limit are not on the list of what waits for you. Both hide themselves. */}
           {aiInCard ? null : <NoAccountNotice />}
           <PlanLimitNotice />
@@ -390,6 +384,7 @@ export default function Hoy() {
             </ol>
           </section>
         </aside>
+      </div>
       </main>
     </Shell>
   );

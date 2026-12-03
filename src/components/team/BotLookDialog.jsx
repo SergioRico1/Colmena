@@ -39,7 +39,7 @@ export default function BotLookDialog({ bot, onSave, onClose }) {
   return (
     <div onMouseDown={(e) => { if (e.target === e.currentTarget && !busy) onClose(); }} onKeyDown={(e) => { if (e.key === "Escape" && !busy) onClose(); }}
       style={{ position: "fixed", inset: 0, zIndex: 60, background: "rgba(18, 19, 26, 0.55)", display: "flex", justifyContent: "center", alignItems: "flex-start", padding: "72px 16px 32px", overflowY: "auto" }}>
-      <form onSubmit={save} role="dialog" aria-modal="true" aria-labelledby="aspecto-t"
+      <form className="c-dialog" onSubmit={save} role="dialog" aria-modal="true" aria-labelledby="aspecto-t"
         style={{ width: "min(560px, 100%)", background: "var(--c-card)", borderRadius: "var(--r-xl)", boxShadow: "0 24px 64px rgb(0 0 0 / .25)", display: "flex", flexDirection: "column", gap: "18px", padding: "22px 24px 20px", animation: "rise .25s ease-out" }}>
         <div style={{ display: "flex", alignItems: "center", gap: "16px" }}>
           <span style={{ flex: "none", width: "72px", height: "72px", display: "grid", placeItems: "center", borderRadius: "var(--r-lg)", background: "var(--c-hover)" }}><BotFace bot={preview} size={48} decorative /></span>

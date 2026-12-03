@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import Shell from "../components/v2/Shell.jsx";
 import { BotPresence } from "../components/v2/Presence.jsx";
 import SkeletonList from "../components/v2/Skeleton.jsx";
-import TrabajoHeader, { BotDot, trabajoMain } from "../components/v3/TrabajoHeader.jsx";
+import TrabajoHeader, { BotDot, TrabajoTop, trabajoMain } from "../components/v3/TrabajoHeader.jsx";
 import { useResource, useStore } from "../lib/store.jsx";
 import { del, patch, post } from "../lib/api.js";
 import { navigate } from "../lib/router.jsx";
@@ -80,8 +80,10 @@ export default function ObjetivosV2({ params = {}, query = {} }) {
 
   return (
     <Shell active="trabajo" background="var(--c-app)">
-      <main style={trabajoMain()}>
-        <TrabajoHeader tab="objetivos" action={{ label: "Nuevo objetivo", onClick: () => setCreating(true) }} />
+      <main>
+      <TrabajoHeader action={{ label: "Nuevo objetivo", onClick: () => setCreating(true) }} />
+      <div style={trabajoMain()}>
+        <TrabajoTop tab="objetivos" />
         <p style={{ margin: 0, maxWidth: "760px", fontSize: "var(--t-body)", lineHeight: 1.5, color: "var(--c-text-2)" }}>{`Lo que quieres conseguir en semanas o meses. ${owner?.name || "Atlas"} lo parte en hitos, engancha las tareas que lo empujan y te avisa si algo se atasca.`}</p>
 
         {list.loading && !goals.length ? <SkeletonList rows={3} /> : null}
@@ -208,6 +210,7 @@ export default function ObjetivosV2({ params = {}, query = {} }) {
             </section>
           </div>
         ) : null}
+      </div>
       </main>
       {creating ? <NewGoal initialTitle={query.nuevo && query.nuevo !== "1" ? query.nuevo : ""} ownerName={owner?.name || "Atlas"} onClose={() => { setCreating(false); if (query.nuevo !== undefined) navigate("/trabajo/objetivos", { replace: true }); }} onCreated={(x) => { setCreating(false); pick1(x.id); storeRun(() => post(`/goals/${x.id}/plan`, {})).catch(() => {}); }} /> : null}
     </Shell>
@@ -233,7 +236,7 @@ function NewGoal({ onClose, onCreated, initialTitle = "", ownerName = "Atlas" })
   const field = { width: "100%", height: "46px", padding: "0 14px", border: "1px solid rgb(var(--c-ink-rgb) / .1)", borderRadius: "var(--r-md)", background: "var(--c-card)", fontSize: "var(--t-body)", boxSizing: "border-box" };
   return (
     <div onClick={(e) => e.target === e.currentTarget && onClose()} style={{ position: "fixed", inset: 0, zIndex: 70, display: "flex", justifyContent: "center", alignItems: "flex-start", padding: "64px 20px", background: "var(--c-scrim)", WebkitBackdropFilter: "blur(8px)", backdropFilter: "blur(8px)", animation: "fade .2s ease-out" }}>
-      <form ref={box} onSubmit={save} role="dialog" aria-modal="true" aria-labelledby="ng-t" style={{ width: "min(560px, 100%)", display: "flex", flexDirection: "column", gap: "14px", padding: "26px 28px", background: "var(--c-card)", border: "1px solid var(--c-line)", borderRadius: "var(--r-lg)", animation: "sheet .4s cubic-bezier(.2,.8,.2,1)" }}>
+      <form className="c-dialog" ref={box} onSubmit={save} role="dialog" aria-modal="true" aria-labelledby="ng-t" style={{ width: "min(560px, 100%)", display: "flex", flexDirection: "column", gap: "14px", padding: "26px 28px", background: "var(--c-card)", border: "1px solid var(--c-line)", borderRadius: "var(--r-lg)", animation: "sheet .4s cubic-bezier(.2,.8,.2,1)" }}>
         <h2 id="ng-t" style={{ margin: 0, font: "600 var(--t-read)/1.3 'Geist', sans-serif" }}>Nuevo objetivo</h2>
         <p style={{ margin: 0, fontSize: "var(--t-ui)", color: "var(--c-text-2)" }}>{`Algo que quieres conseguir en semanas o meses. ${ownerName} lo partirá en hitos.`}</p>
         <label style={{ display: "flex", flexDirection: "column", gap: "6px", fontSize: "var(--t-ui)", fontWeight: 500, color: "var(--c-text-2)" }}>Qué quieres conseguir<input className="c-quiet" autoFocus value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} placeholder="Lanzar la tienda online en marzo" style={field} /></label>

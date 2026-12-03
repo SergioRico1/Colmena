@@ -14,6 +14,7 @@ import { reversible } from "../lib/undoToast.js";
 import { useExpert } from "../lib/expert.js";
 import { formatTokens } from "../components/settings/format.jsx";
 import { C } from "../lib/theme.js";
+import PageHeader from "../components/PageHeader.jsx";
 
 // Colmena 3 · Actividad (design/V3Actividad.dc.html): what each bot is doing now (with
 // «Pausar»), what today cost and what waits for your OK, and the log of everything they did,
@@ -145,18 +146,13 @@ export default function Actividad() {
   return (
     <Shell active="actividad" background="var(--c-app)">
       {feeds.map((id) => <Feed key={id} id={id} onData={onData} />)}
-      <main style={{ maxWidth: "1120px", margin: "0 auto", padding: "44px clamp(20px, 4vw, 52px) 72px", display: "flex", flexDirection: "column", gap: "32px" }}>
-        <header style={{ display: "flex", flexWrap: "wrap", alignItems: "flex-end", justifyContent: "space-between", gap: "16px" }}>
-          <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-            <h1 style={{ margin: "0", font: "700 var(--t-headline)/1.15 'Bricolage Grotesque', 'Geist', sans-serif", letterSpacing: "-0.015em" }}>{"Actividad"}</h1>
-            <p style={{ margin: "0", fontSize: "var(--t-read)", color: "var(--c-text-2)" }}>{"Qué hace cada bot ahora, qué ha hecho y lo que ha costado. Todo queda registrado."}</p>
-          </div>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
-            {expert ? <button type="button" onClick={exportLog} disabled={!visible.length} style={{ height: "36px", padding: "0 14px", border: "1px solid rgb(var(--c-ink-rgb) / .16)", borderRadius: "var(--r-sm)", background: "var(--c-card)", fontSize: "var(--t-ui)", fontWeight: "500", cursor: visible.length ? "pointer" : "default" }}>{"Exportar registro"}</button> : null}
-            <button type="button" onClick={togglePause} style={{ height: "36px", padding: "0 14px", border: "0", borderRadius: "var(--r-sm)", background: "var(--c-btn)", color: "var(--c-btn-text)", fontSize: "var(--t-ui)", fontWeight: "600", cursor: "pointer" }}>{paused ? "Reanudar al equipo" : "Pausar a todo el equipo"}</button>
-          </div>
-        </header>
-        {error ? <p role="alert" style={{ margin: "-16px 0 0", fontSize: "var(--t-ui)", color: "var(--c-error)" }}>{error}</p> : null}
+      <main>
+      <PageHeader title="Actividad" sub="Qué hace cada bot ahora, qué ha hecho y lo que ha costado. Todo queda registrado." actions={<>
+            {expert ? <button type="button" onClick={exportLog} disabled={!visible.length} style={{ height: "36px", padding: "0 14px", border: "1px solid rgb(var(--c-ink-rgb) / .16)", borderRadius: "var(--r-pill)", background: "var(--c-card)", fontSize: "var(--t-ui)", fontWeight: "500", cursor: visible.length ? "pointer" : "default" }}>{"Exportar registro"}</button> : null}
+            <button type="button" onClick={togglePause} style={{ height: "36px", padding: "0 14px", border: "0", borderRadius: "var(--r-pill)", background: "var(--c-btn)", color: "var(--c-btn-text)", fontSize: "var(--t-ui)", fontWeight: "600", cursor: "pointer" }}>{paused ? "Reanudar al equipo" : "Pausar a todo el equipo"}</button>
+          </>} />
+      <div style={{ maxWidth: "1120px", margin: "0 auto", padding: "20px clamp(20px, 4vw, 52px) 72px", display: "flex", flexDirection: "column", gap: "32px" }}>
+        {error ? <p role="alert" style={{ margin: 0, fontSize: "var(--t-ui)", color: "var(--c-error)" }}>{error}</p> : null}
 
         <section aria-labelledby="now-t" style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
           <h2 id="now-t" style={sectionTitle}>{"Ahora"}</h2>
@@ -279,6 +275,7 @@ export default function Actividad() {
             <button type="button" onClick={() => { setRange(range === "hoy" ? "7" : "hoy"); setShown(15); }} style={{ alignSelf: "flex-start", height: "32px", padding: "0 2px", border: "0", background: "transparent", fontSize: "var(--t-ui)", fontWeight: "500", color: "var(--c-accent-ink)", cursor: "pointer" }}>{range === "hoy" ? "Ver los últimos 7 días" : "Ver solo hoy"}</button>
           ) : null}
         </section>
+      </div>
       </main>
     </Shell>
   );

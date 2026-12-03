@@ -9,6 +9,7 @@ import "@fontsource/poppins/800.css";
 import "./styles/base.css";
 import "./styles/palette.css";
 import "./styles/responsive.css";
+import "./styles/app-shell.css";
 import { StrictMode, Suspense, lazy, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { RouterProvider, navigate, useRouter } from "./lib/router.jsx";

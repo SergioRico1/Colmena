@@ -271,11 +271,10 @@ Reglas y protocolo en `server/bot-threads.mjs` y `docs/PEOPLE.md` › Salas. En 
 Dirección aprobada por el dueño (cualidades de dos fotos de otra app, nunca su diseño ni sus nombres). Contrato en
 `.impeccable/surfaces/src-screens-room-jsx.md`.
 
-- **Paneles flotantes** (`styles/room-shell.css`, clase `.sala-shell`): la sala se dibuja sobre un fondo un escalón más
-  hondo (`--c-ground` en `base.css`, casi negro en oscuro, `#ECECE6` en claro) con el chat y el panel lateral como
-  superficies redondeadas (`--r-xl`) y 8 px de separación. La cabecera es una píldora dentro del chat; el cuadro de
-  escribir, una tarjeta de dos filas (el texto arriba; para quién, adjuntar, emoji, formato, «Piensa», dictado y enviar
-  abajo). En el móvil no hay fondo: los paneles van de borde a borde. Solo las salas lo usan.
+- **Paneles flotantes**: la sala usa el marco común de la app (ver «El marco: paneles flotantes en toda la app»):
+  el chat y el panel lateral son paneles, la cabecera es una píldora y el cuadro de escribir, la tarjeta de dos filas
+  (el texto arriba; para quién, adjuntar, emoji, formato, «Piensa», dictado y enviar abajo). Lo propio de la sala
+  (chip «Piensa», zonas del lienzo, panel en vivo, líneas entre bots) está en `styles/room.css`.
 - **«Piensa: normal / a fondo»**: un chip del cuadro (menú de dos opciones) que manda `deep` con ese mensaje, como
   «Pensar a fondo» de «+». El texto de ayuda es «¿Qué hacemos en esta sala?» (las @ siguen igual).
 - **Panel en vivo** (`room/LivePanel.jsx`, `lib/liveRoom.js`), con el botón de dividir de la cabecera
@@ -316,6 +315,39 @@ Dirección aprobada por el dueño (cualidades de dos fotos de otra app, nunca su
   línea roja esperando (lleva a su tarjeta, que no cambia).
 - QA: `COLMENA_DATA_DIR=.local/qa-data node scripts/seed-room-live-qa.mjs` (tras `seed-qa.mjs`) crea `/sala/m-live` con
   cada tipo de entregable, un proyecto estático, dos bots en el mismo archivo, traspasos y una aprobación.
+
+## El marco: paneles flotantes en toda la app (2026-12-03)
+
+La forma de la sala se extendió a todos los sitios (aprobado por el dueño). Todo sale de un solo sitio:
+`styles/app-shell.css` y `components/PageHeader.jsx`; ninguna pantalla copia esos estilos.
+
+- **Fondo y barra lateral**: el contenido va sobre `--c-ground` (`#0F1014` oscuro, `#ECECE6` claro). La barra lateral se
+  apoya en ese mismo fondo, sin borde (`--c-sidebar` = fondo; `--c-sidebar-hover` un escalón más), con el panal de
+  siempre en su esquina. Los botones de la ventana siguen en su franja de título; la franja superior del fondo y la
+  píldora de cada panel arrastran la ventana.
+- **Paneles** (`.c-panel`): superficies redondeadas (`--r-xl`) con 8 px de separación (`--c-gap`) y un aro en vez de
+  borde. `components/v2/Shell.jsx` envuelve cada pantalla en un panel que se desplaza (`.c-page`); con `split` la
+  pantalla pone los suyos en una fila `.c-split` (un `<aside>` hijo directo ya es panel). La clase vieja de animación
+  de los paneles laterales ahora es `.c-slide-in` y no deja `transform` (un diálogo abierto dentro cubre la ventana).
+- **Cabecera en píldora** (`.c-pill-header` › `.c-pill`; `<PageHeader title sub actions/>` para los sitios): el nombre
+  del sitio (el único h1), una línea sobre él y sus botones (en píldora). Se queda arriba al desplazar el panel. En el
+  móvil la barra superior ya dice dónde estás: el nombre queda para lectores de pantalla.
+- **Cuadro de escribir** (`.c-composer-card`): la misma tarjeta flotante en la sala, el chat 1:1, los mensajes con
+  personas y Código (dos filas: el texto, y debajo herramientas, dictado y enviar). Su altura no cambia con un turno.
+- **Pestañas** (`.sl-tabs` / `.sl-tab`): píldoras segmentadas en el panel en vivo, el espacio de trabajo de Código,
+  Trabajo y Biblioteca (`aria-selected` o `aria-current="page"`).
+- **Diálogos** (`.c-dialog`): la paleta, las hojas y las confirmaciones llevan la esquina de los paneles y un aro.
+- **Por sitio**: Inicio (el saludo y el día en la píldora), Bandeja (lista e ítem como dos paneles; el ítem es una hoja
+  bajo 1024 px), Trabajo (Tareas, Rutinas, Objetivos; la tarea), Código (inicio; la tarea como chat + espacio de
+  trabajo; la píldora pasa a dos filas en un chat estrecho), Equipo, la ficha del bot y «Nuevo bot», Biblioteca,
+  Ajustes (navegación y sección como dos paneles), el chat 1:1 (con su perfil o panel al lado), los mensajes con
+  personas, Actividad, Panel y «Revisa antes de aprobar».
+- **Anchos**: la separación baja a 6 px por debajo de 1024 px y desaparece en el móvil (el panel es la ventana). Los
+  paneles laterales que ya eran hojas lo siguen siendo, con su esquina y su separación en la tableta.
+- **Vistas previas del chat 1:1** (`room/PagePreview.jsx`): ya no usan `srcdoc`; piden la página a
+  `POST /api/missions/:id/canvas/page` y la cargan desde el mismo origen aislado que el panel en vivo (127.0.0.1:5300–5399,
+  `sandbox="allow-scripts"`).
+- QA: capturas de cada sitio a 1280, 1440 y 860, claro y oscuro, en `.local/shots/app-shell/`.
 
 ## Comprobación
 - `npx vite build` sin errores.

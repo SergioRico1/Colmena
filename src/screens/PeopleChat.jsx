@@ -146,24 +146,26 @@ export default function PeopleChat({ params = {}, query = {} }) {
   const commands = { where: plusWhere, shared: true, missionId: null, send: (text) => chat.send(text, [], []) };
   return (
     <PlusWhere.Provider value={plusWhere}>
-    <Shell active="chats" scroll={false} background="var(--c-app)">
-      <div style={{ position: "relative", display: "flex", height: "100%", alignItems: "stretch" }}>
-        <section aria-label={share ? "Conversación con " + share.title : "Conversación"} style={{ flex: "999 1 520px", minWidth: "0", height: "100%", display: "flex", flexDirection: "column" }}>
-          <header style={{ position: "relative", zIndex: 5, flex: "none", background: "var(--c-app)", borderBottom: "1px solid var(--c-line)", "--c-cut": "var(--c-app)" }}>
-            <div style={{ minHeight: "56px", display: "flex", flexWrap: "wrap", alignItems: "center", gap: "12px", padding: "8px 12px 8px 24px", boxSizing: "border-box" }}>
-              {dm && other ? <PersonAvatar person={other} size={32} ring="var(--c-app)" presence={other.status === "active" ? (other.online ? "online" : "offline") : null} /> : share ? <PeoplePile people={share.members} /> : null}
-              <div style={{ flex: "1 1 260px", minWidth: 0, display: "flex", flexDirection: "column", gap: "2px", marginRight: "auto" }}>
-                <h1 style={{ margin: 0, font: "600 var(--t-lead)/1.2 'Geist', sans-serif", letterSpacing: "-0.01em", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{share ? (dm ? share.title : "# " + share.title) : " "}</h1>
-                <span style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "6px", fontSize: "var(--t-meta)", color: "var(--c-text-3)" }}>
-                  {status}
-                  {sameTeam ? <span>{"· Equipo " + sameTeam}</span> : null}
-                  {share?.muted ? <span>{"· silenciada"}</span> : null}
-                  {share ? <span style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}><Lock size={12} strokeWidth={2.2} aria-hidden="true" />{dm ? "solo lo leéis vosotros dos, cifrado" : "solo lo leéis quienes estáis aquí, cifrado"}</span> : null}
-                </span>
-              </div>
+    <Shell active="chats" split>
+      {/* Floating panels, as a room (styles/app-shell.css): the conversation, then its side panel or thread. */}
+      <div className="c-split">
+        <section aria-label={share ? "Conversación con " + share.title : "Conversación"} className="c-panel c-grow">
+          <header className="c-pill-header">
+            {/* A pill inside the panel: who, how it is going and that it is encrypted, then the buttons. */}
+            <div className="c-pill r-wrap" style={{ paddingLeft: "10px" }}>
+              {dm && other ? <PersonAvatar person={other} size={32} ring="var(--c-cut)" presence={other.status === "active" ? (other.online ? "online" : "offline") : null} /> : share ? <PeoplePile people={share.members} /> : null}
+              <h1 className="c-pill-title r-grow r-sr-phone"><span>{share ? (dm ? share.title : "# " + share.title) : " "}</span></h1>
+              <span className="c-pill-sub r-hide-phone" style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+                {status}
+                {sameTeam ? <span>{"· Equipo " + sameTeam}</span> : null}
+                {share?.muted ? <span>{"· silenciada"}</span> : null}
+                {share ? <span style={{ display: "inline-flex", alignItems: "center", gap: "5px", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}><Lock size={12} strokeWidth={2.2} aria-hidden="true" style={{ flex: "none" }} />{dm ? "solo lo leéis vosotros dos, cifrado" : "solo lo leéis quienes estáis aquí, cifrado"}</span> : null}
+              </span>
+              <span className="c-pill-acts">
               {share ? <button type="button" className="v4-ib" aria-label="Buscar en esta conversación" title="Buscar en esta conversación" aria-expanded={searching ? "true" : "false"} onClick={() => setSearching((s) => !s)}><Search size={18} /></button> : null}
               {dm && share && other ? <DmMenu share={share} other={other} onChanged={chat.load} onProfile={() => { setProfile(true); requestAnimationFrame(() => document.getElementById("dm-perfil")?.focus()); }} /> : null}
               {!dm && share && !gone ? <button type="button" onClick={leave} title={share.mine ? "La cierras para todos" : "Dejas de recibir sus mensajes"} className="v4-btn"><LogOut size={15} />{share.mine ? "Cerrar para todos" : "Salir"}</button> : null}
+              </span>
             </div>
             {searching && share ? <ShareSearch shareId={id} onClose={() => setSearching(false)} /> : null}
           </header>

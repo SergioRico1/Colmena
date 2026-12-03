@@ -1,39 +1,15 @@
-/* The room as floating panels on a ground (docs/SCREENS.md › Sala, 2026-12-03): the chat and the
-   live panel (or any side panel) are rounded surfaces with a gutter between them, the header is
-   a pill inside the chat panel and the composer a card. Dark is the hero; light is the same
-   structure one step lighter. Only rooms use it (screens/Room.jsx adds .sala-shell). */
-.sala-shell{--sala-gap:8px;--sala-r:var(--r-xl);position:relative;display:flex;height:100%;align-items:stretch;gap:var(--sala-gap);padding:var(--sala-gap);box-sizing:border-box;background:var(--c-ground)}
-.sala-shell > .sala-chat,
-.sala-shell > aside,
-.sala-shell > .c-panel{border-radius:var(--sala-r);overflow:hidden;background:var(--c-app);box-shadow:0 0 0 1px var(--c-line),0 1px 2px rgb(0 0 0 / .04)}
-[data-theme="dark"] .sala-shell > .sala-chat,
-[data-theme="dark"] .sala-shell > aside,
-[data-theme="dark"] .sala-shell > .c-panel{box-shadow:0 0 0 1px rgb(255 255 255 / .04),0 18px 40px -24px rgb(0 0 0 / .8)}
-/* Side panels drew their own left edge against the room; floating, the gap is the edge. */
-.sala-shell > aside,.sala-shell > .c-panel{border-left:0!important}
-.sala-shell > .sala-chat{flex:999 1 520px;min-width:0;height:100%;display:flex;flex-direction:column;container-type:inline-size;container-name:sala}
-
-/* The header: a pill inside the panel, not a full-width bar with a rule under it. */
-.sala-top{position:relative;z-index:5;flex:none;padding:8px 8px 0;background:var(--c-app);-webkit-app-region:drag}
-.sala-top > .sala-pill{min-height:48px;display:flex;align-items:center;gap:12px;padding:0 6px 0 18px;border-radius:var(--r-pill);background:var(--c-sunken);box-shadow:inset 0 0 0 1px var(--c-line)}
-[data-theme="dark"] .sala-top > .sala-pill{background:var(--c-hover)}
-/* The name takes what the buttons leave (the subtitle hides in a narrow panel: palette.css). */
-.sala-top h1{max-width:none!important;flex:1 1 auto!important}
-.sala-top .rh-sub{border-left-color:rgb(var(--c-ink-rgb) / .1)!important}
-/* The bands under the header (what waits, hints) keep their full width under the pill. */
-.sala-chat > [role="note"],.sala-chat > [role="status"]{margin:8px 8px 0!important;border-radius:var(--r-md);border:0!important}
-
-/* The composer: a card that floats over the end of the conversation. Two rows: what you write,
-   then who it is for, attachments, «Piensa», dictation and send. Its height never changes with a
-   turn (the zero-layout-shift rule): the rows are fixed and the textarea grows only as you type. */
-.sala-shell .v4-cbox{flex-wrap:wrap;row-gap:4px;padding:10px 10px 8px;border-radius:var(--r-xl);border-color:transparent;background:var(--c-raised);box-shadow:0 0 0 1px var(--c-line-strong),var(--c-shadow-lift)}
-[data-theme="dark"] .sala-shell .v4-cbox{background:var(--c-card);box-shadow:0 0 0 1px rgb(255 255 255 / .06),0 16px 36px -18px rgb(0 0 0 / .75)}
-.sala-shell .v4-cbox:focus-within{box-shadow:0 0 0 1.5px var(--c-accent),var(--c-shadow-lift)}
-.sala-shell .v4-cbox > label:has(> textarea){order:-1;flex:1 1 100%!important;padding:0 2px 2px}
-.sala-shell .v4-cbox > .sala-think{margin-left:auto}
-.sala-shell .v4-cbox > .v4-csep{display:none}
+/* The room on the app shell (styles/app-shell.css; docs/SCREENS.md › Sala): the chat panel, its
+   pill header and composer card come from the shell; this sheet adds what only a room has: the
+   «Piensa» chip and canvas regions of its composer, the live panel («Vista previa · Lienzo · En
+   vivo»), the lines bots say to each other and the pills of a bot message. */
+.sala-chat{container-type:inline-size;container-name:sala}
+/* The name comes first: it takes what it needs, the subtitle what is left (it hides in a narrow
+   panel: palette.css). No percentage cap: inside a shrinking row it resolves against the name's
+   own width and cut it short. */
+.sala-chat .c-pill-header h1{max-width:none!important;flex:0 1 auto!important}
+.sala-chat .c-pill-header .rh-sub{flex:1 1 0!important}
+.sala-chat .c-composer-card > .sala-think{margin-left:auto}
 @container sala (max-width:600px){.sala-think .sala-think-l{display:none}}
-.sala-shell .v4-cbox > .v4-send{border-radius:var(--r-pill)}
 
 /* «Piensa: …», the compact chip of the composer card. */
 .sala-think{height:30px;display:inline-flex;align-items:center;gap:6px;padding:0 10px 0 8px;border:0;border-radius:var(--r-pill);background:rgb(var(--c-ink-rgb) / .06);color:var(--c-text-2);font-size:var(--t-meta);font-weight:500;white-space:nowrap;cursor:pointer}
@@ -42,20 +18,13 @@
 
 /* A region picked on the canvas, as a chip of the composer. */
 .sala-region{display:inline-flex;align-items:center;gap:7px;max-width:100%;height:30px;padding:0 4px 0 6px;border-radius:var(--r-sm);background:var(--c-accent-soft);color:var(--c-text);font-size:var(--t-meta);font-weight:600}
-.sala-shell .v4-cbox > .sala-regions{order:-2;flex:1 1 100%!important;display:flex;flex-wrap:wrap;gap:6px;padding:0 2px 4px}
+.c-composer-card > .sala-regions{order:-2;flex:1 1 100%!important;display:flex;flex-wrap:wrap;gap:6px;padding:0 2px 4px}
 .sala-region img{width:22px;height:22px;object-fit:cover;border-radius:var(--r-xs);box-shadow:0 0 0 1px rgb(var(--c-ink-rgb) / .12)}
 
 /* ── The live panel ───────────────────────────────────────────── */
 .sala-live{position:relative;flex:0 0 clamp(360px,42%,760px);min-width:0;height:100%;display:flex;flex-direction:column}
 .sl-head{flex:none;display:flex;align-items:center;gap:8px;min-height:56px;padding:8px 8px 4px 10px}
 .sl-bar{flex:none;display:flex;align-items:center;gap:4px;min-height:44px;padding:0 8px 6px 6px}
-.sl-tabs{display:inline-flex;align-items:center;gap:2px;padding:3px;border-radius:var(--r-pill);background:var(--c-sunken);box-shadow:inset 0 0 0 1px var(--c-line)}
-[data-theme="dark"] .sl-tabs{background:var(--c-hover)}
-.sl-tab{height:32px;display:inline-flex;align-items:center;gap:6px;padding:0 12px;border:0;border-radius:var(--r-pill);background:transparent;color:var(--c-text-3);font-size:var(--t-meta);font-weight:600;cursor:pointer;white-space:nowrap}
-.sl-tab:hover{color:var(--c-text)}
-.sl-tab[aria-selected="true"]{background:var(--c-raised);color:var(--c-text);box-shadow:var(--c-shadow-lift)}
-[data-theme="dark"] .sl-tab[aria-selected="true"]{background:var(--c-chip)}
-.sl-tab:disabled{opacity:.5;cursor:default}
 .sl-source{min-width:0;max-width:260px;height:36px;display:inline-flex;align-items:center;gap:8px;padding:0 10px;border:0;border-radius:var(--r-pill);background:transparent;color:var(--c-text);font-size:var(--t-meta);font-weight:600;cursor:pointer}
 .sl-source:hover,.sl-source[aria-expanded="true"]{background:var(--c-hover)}
 .sl-source > span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -126,16 +95,10 @@
 /* Below about 1100 px the live panel opens over the chat as a sheet, over a scrim that closes it. */
 .sala-scrim{display:none}
 @media (max-width:1099.98px){
-  .sala-scrim{display:block;position:absolute;inset:0;z-index:19;border:0;padding:0;background:rgb(var(--c-ink-rgb) / .18);cursor:default;animation:sala-fade .2s ease-out}
+  .sala-scrim{display:block;position:absolute;inset:0;border-radius:var(--c-panel-r);z-index:19;border:0;padding:0;background:rgb(var(--c-ink-rgb) / .18);cursor:default;animation:sala-fade .2s ease-out}
   [data-theme="dark"] .sala-scrim{background:rgb(0 0 0 / .5)}
-  .sala-live{position:absolute;top:var(--sala-gap);right:var(--sala-gap);bottom:var(--sala-gap);z-index:20;width:min(620px,calc(100% - 2 * var(--sala-gap)));box-shadow:0 0 0 1px var(--c-line-strong),var(--c-shadow-pop)!important;animation:sala-sheet .22s cubic-bezier(.2,.8,.2,1)}
+  .sala-live{position:absolute;top:0;right:0;bottom:0;z-index:20;width:min(620px,100%);box-shadow:0 0 0 1px var(--c-line-strong),var(--c-shadow-pop)!important;animation:sala-sheet .22s cubic-bezier(.2,.8,.2,1)}
 }
 @keyframes sala-fade{from{opacity:0}}
 @keyframes sala-sheet{from{transform:translateX(24px);opacity:0}to{transform:none;opacity:1}}
-/* A phone: no ground, panels edge to edge (the window is the panel). */
-@media (max-width:639.98px){
-  .sala-shell{--sala-gap:0px;--sala-r:0px;padding:0}
-  .sala-top{padding:6px 6px 0}
-  .sala-live{width:100%}
-}
 @media (prefers-reduced-motion:reduce){.sala-live,.sala-scrim{animation:none}}

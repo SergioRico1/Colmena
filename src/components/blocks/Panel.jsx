@@ -47,12 +47,8 @@ export default function Panel({ page = false }) {
 
   return (
     <section aria-labelledby="panel-t" data-panel="" style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
-      {page ? (
-        <header style={{ display: "flex", flexDirection: "column", gap: "8px", marginBottom: "10px" }}>
-          <h1 id="panel-t" style={{ margin: "0", font: "600 var(--t-display-m)/1 'Bricolage Grotesque', sans-serif", letterSpacing: "-0.04em" }}>{"Panel"}</h1>
-          <p style={{ margin: "0", fontSize: "var(--t-read)", color: "var(--c-text-2)" }}>{"Los datos que tus bots mantienen al día para ti."}</p>
-        </header>
-      ) : <h2 id="panel-t" style={sectionTitle}>{"Panel"}</h2>}
+      {/* On its own page the title is the page's pill (screens/PanelInicio.jsx › PageHeader id="panel-t"). */}
+      {page ? null : <h2 id="panel-t" style={sectionTitle}>{"Panel"}</h2>}
       {order.length ? (
         <div data-panel-grid="" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(280px, 100%), 1fr))", alignItems: "start", gap: "14px" }}>
           {order.map((id) => {

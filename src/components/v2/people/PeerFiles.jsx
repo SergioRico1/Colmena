@@ -72,7 +72,7 @@ export function FileViewer({ file, onClose }) {
   }, [file.id]);
   const box = useDialogFocus({ onEscape: onClose });
   return (
-    <div ref={box} role="dialog" aria-modal="true" aria-label={"Ver " + file.name} onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}
+    <div className="c-dialog" ref={box} role="dialog" aria-modal="true" aria-label={"Ver " + file.name} onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}
       style={{ position: "fixed", inset: 0, zIndex: 80, display: "flex", justifyContent: "center", padding: "28px", background: "var(--c-scrim)", WebkitBackdropFilter: "blur(8px)", backdropFilter: "blur(8px)", animation: "fade .2s ease-out" }}>
       <div style={{ width: "min(1040px, 100%)", height: "100%", display: "flex", flexDirection: "column", borderRadius: "var(--r-3xl)", background: "var(--c-sunken)", overflow: "hidden", boxShadow: "var(--c-shadow-pop)", animation: "sheet .4s cubic-bezier(.2,.8,.2,1)" }}>
         <header style={{ flex: "none", display: "flex", alignItems: "center", gap: "12px", padding: "18px 18px 14px 24px" }}>

@@ -13,6 +13,7 @@ import { useExpert } from "../lib/expert.js";
 import HoldButton from "../components/HoldButton.jsx";
 import { useApprovalCard } from "../components/ApprovalParts.jsx";
 import { C } from "../lib/theme.js";
+import PageHeader from "../components/PageHeader.jsx";
 
 // Colmena 3 · «Revisa antes de enviar» (design/V3Revisar.dc.html): the mail as a form you can
 // change in place (recipients, subject, text; attachments can be taken out), beside why it
@@ -144,23 +145,18 @@ export default function Revisar({ params = {} }) {
 
   return (
     <Shell active="inicio" background="var(--c-app)">
-      <main style={{ maxWidth: "1120px", margin: "0 auto", padding: "36px clamp(20px, 4vw, 52px) 64px", display: "flex", flexDirection: "column", gap: "26px" }}>
-        <nav aria-label="Miga" style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "var(--t-ui)", color: "var(--c-text-3)", minWidth: 0 }}>
-          <a href="/" style={{ color: "var(--c-text-3)" }}>{"Inicio"}</a><span aria-hidden="true">{"›"}</span><span>{"Te necesita"}</span><span aria-hidden="true">{"›"}</span>
-          <span style={{ color: "var(--c-text)", fontWeight: "500", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{crumb}</span>
-        </nav>
-
-        <header style={{ display: "flex", flexWrap: "wrap", alignItems: "flex-end", justifyContent: "space-between", gap: "16px" }}>
+      <main>
+      <PageHeader title={KIND_TITLE[a.kind] || "Revisa antes de aprobar"} sub={<span style={{ display: "inline-flex", alignItems: "center", gap: "8px", minWidth: 0 }}><a href="/" style={{ color: "var(--c-text-3)" }}>{"Inicio"}</a><span aria-hidden="true">{"›"}</span>
+          <span style={{ color: "var(--c-text)", fontWeight: "500", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{crumb}</span></span>} actions={sent ? null : <span style={{ height: "30px", padding: "0 12px", display: "inline-flex", alignItems: "center", borderRadius: "var(--r-pill)", background: "var(--c-honey)", color: "var(--c-honey-ink)", fontSize: "var(--t-meta)", fontWeight: "600" }}>{"Te necesita"}</span>} />
+      <div style={{ maxWidth: "1120px", margin: "0 auto", padding: "20px clamp(20px, 4vw, 52px) 64px", display: "flex", flexDirection: "column", gap: "26px" }}>
           <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
             <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
               <Shape bot={bot} size={22} />
               <span style={{ fontSize: "var(--t-ui)", color: "var(--c-text-3)" }}><strong style={{ color: "var(--c-text)", fontWeight: "600" }}>{bot?.name || "Un bot"}</strong>{isSend ? " lo preparó " : " lo pide "}{where}{" · " + day(a.createdAt) + " " + time(a.createdAt)}</span>
             </div>
-            <h1 style={{ margin: "0", font: "700 var(--t-headline)/1.15 'Bricolage Grotesque', 'Geist', sans-serif", letterSpacing: "-0.015em" }}>{KIND_TITLE[a.kind] || "Revisa antes de aprobar"}</h1>
             <p style={{ margin: "0", fontSize: "var(--t-read)", color: "var(--c-text-2)" }}>{KIND_LEAD[a.kind] || "Nada cambia hasta que pulses «Aprobar»."}</p>
           </div>
-          {sent ? null : <span style={{ height: "30px", padding: "0 12px", display: "inline-flex", alignItems: "center", borderRadius: "var(--r-pill)", background: "var(--c-honey)", color: "var(--c-honey-ink)", fontSize: "var(--t-meta)", fontWeight: "600" }}>{"Te necesita"}</span>}
-        </header>
+
 
         <div style={{ display: "flex", flexWrap: "wrap", gap: "20px", alignItems: "flex-start" }}>
           {isSend ? (
@@ -281,6 +277,7 @@ export default function Revisar({ params = {} }) {
             </>
           )}
         </div>
+      </div>
       </main>
     </Shell>
   );

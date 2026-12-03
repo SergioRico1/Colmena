@@ -665,7 +665,7 @@ function Chat({ botId, query, bots, missions, ready, run }) {
 
   if (ready && !known) {
     return (
-      <Shell active="chats" scroll={false}>
+      <Shell active="chats" scroll={false} background="var(--c-app)">
         <section style={{ height: "100%", display: "grid", placeItems: "center", padding: "40px", textAlign: "center" }}>
           <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "12px" }}>
             <strong style={{ font: "600 var(--t-heading)/1.1 'Bricolage Grotesque', sans-serif" }}>{"Este bot ya no está en tu equipo"}</strong>
@@ -750,14 +750,17 @@ function Chat({ botId, query, bots, missions, ready, run }) {
   return (
     <InteractiveContext.Provider value={{ send: c ? (t) => post(`/missions/${c}/messages`, { text: t }) : null }}>
       <OpenBot.Provider value={() => { if (dock.open && dock.setOpen) dock.setOpen(false); setProfileOpen(true); }}>
-      <Shell active="chats" scroll={false} background="var(--c-app)">
-        <div style={{ display: "flex", height: "100%", alignItems: "stretch" }}>
-          <section ref={chatRoot} aria-label={`Conversación con ${bot?.name || ""}`} style={{ position: "relative", flex: "999 1 520px", minWidth: "0", height: "100%", display: "flex", flexDirection: "column" }}>
+      <Shell active="chats" split>
+        {/* Floating panels (styles/app-shell.css): the conversation, then its side panels. */}
+        <div className="c-split">
+          <section ref={chatRoot} aria-label={`Conversación con ${bot?.name || ""}`} className="c-panel c-grow">
             <Announcer text={said} />
             {talking && c ? <VoiceCall bot={bot} missionId={c} onClose={() => setTalking(false)} /> : null}
-            <header style={{ position: "relative", zIndex: 3, flex: "none", minHeight: "56px", display: "flex", alignItems: "center", gap: "12px", padding: "8px 12px 8px 24px", boxSizing: "border-box", background: "var(--c-app)", borderBottom: "1px solid var(--c-line)", WebkitAppRegion: "drag", "--c-cut": "var(--c-app)" }}>
+            {/* The room's pill header (styles/app-shell.css): the bot's face, name and state, then its buttons. */}
+            <header className="c-pill-header">
+              <div className="c-pill r-wrap" style={{ paddingLeft: "8px" }}>
               <button type="button" className="v4-face-btn" onClick={() => setProfileOpen((v) => !v)} aria-label={`Ver el perfil de ${bot?.name || "este bot"}`} title={`Ver el perfil de ${bot?.name || "este bot"}`} style={{ WebkitAppRegion: "no-drag" }}><BotFace bot={bot} size={32} state={state} decorative /></button>
-              <div style={{ flex: "1", minWidth: "0", display: "flex", flexDirection: "column", gap: "2px", marginRight: "auto" }}>
+              <div className="r-grow" style={{ flex: "1", minWidth: "0", display: "flex", flexDirection: "column", gap: "2px", marginRight: "auto" }}>
                 <h1 style={{ margin: 0, display: "flex", alignItems: "center", gap: "8px", font: "600 var(--t-lead)/1.2 'Geist', sans-serif", letterSpacing: "-0.01em", minWidth: 0 }}>
                   <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{bot?.name}</span>
                   {bot?.role && !expert ? <span className="v4-tag" style={{ flex: "none" }}>{bot.role}</span> : null}
@@ -781,6 +784,7 @@ function Chat({ botId, query, bots, missions, ready, run }) {
                 <button type="button" className="v4-ib" aria-label={profileOpen ? "Ocultar el perfil" : "Ver el perfil de " + (bot?.name || "este bot")} title={profileOpen ? "Ocultar el perfil" : "Ver el perfil"} aria-pressed={profileOpen} aria-controls="chat-perfil" onClick={() => setProfileOpen((v) => !v)}><PanelRight size={18} active={profileOpen} /></button>
                 <MenuButton label="Más opciones" menuLabel={`Más opciones del chat con ${bot?.name || "el bot"}`} items={moreItems} className="v4-ib"><Ellipsis size={18} /></MenuButton>
               </span>
+              </div>
             </header>
             {mission?.incognito ? <p role="note" style={{ flex: "none", margin: 0, padding: "10px 28px", background: "var(--c-btn)", color: "var(--c-btn-text)", fontSize: "var(--t-meta)" }}>{`De incógnito: ${bot?.name || "el bot"} no guarda nada de esta conversación y se borra en 24 horas.`}</p> : null}
             <div style={{ flex: "1", minHeight: 0, display: "flex" }}>
@@ -820,7 +824,7 @@ function Chat({ botId, query, bots, missions, ready, run }) {
           {c ? <SideDock dock={dock} tabs={dockTabs} addable={dockAddable} widthKey="chat" label="Panel de la conversación" tone="v3" /> : null}
           {expert && inspector ? <Inspector bot={bot} mission={mission} messages={messages} steps={steps} approvals={approvals} onClose={toggleInspector} /> : null}
           {profileOpen && bot ? (
-            <aside id="chat-perfil" aria-label={`Perfil de ${bot.name}`} className="r-overlay" style={{ flex: "none", width: "312px", height: "100%", overflowY: "auto", padding: "12px 20px 20px", boxSizing: "border-box", background: "var(--c-app)", borderLeft: "1px solid var(--c-line)", "--c-cut": "var(--c-app)" }}>
+            <aside id="chat-perfil" aria-label={`Perfil de ${bot.name}`} className="r-overlay" style={{ flex: "none", width: "312px", height: "100%", overflowY: "auto", padding: "12px 20px 20px", boxSizing: "border-box", background: "var(--c-app)", "--c-cut": "var(--c-app)" }}>
               <OverlayBack onClose={() => setProfileOpen(false)} />
               <BotProfile bot={bot} state={pending.length ? "waiting" : turn ? "working" : "free"} stateWord={pending.length ? "te espera" : turn ? "trabajando" : "libre"} doing={turn ? status : null} />
             </aside>

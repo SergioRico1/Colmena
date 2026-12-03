@@ -33,12 +33,13 @@
      shadows   shadow-pop (menus, dialogs) · shadow-lift (selected rows, segmented pills)
      misc      ink-rgb (for rgb(var(--c-ink-rgb) / .08) hairlines and hovers) · scroll · cut (the
                ring that cuts an avatar badge out of the surface it sits on)
-     ground    what floating panels sit on (rooms, styles/room-shell.css): a step below the panels
+     ground    what the floating panels sit on (styles/app-shell.css): a step below the panels; the
+               sidebar lies on it (sidebar = ground)
      page      the paper ground (#F5F5F2) of the Colmena 3 screens, whose white cards have no
                border; screens rebuilt on v4 use --c-app instead */
 :root,[data-theme="light"]{
   color-scheme:light;
-  --c-app:#FFFFFF;--c-sidebar:#F5F5F1;--c-sidebar-hover:#EBEBE5;--c-selected:#FFFFFF;
+  --c-app:#FFFFFF;--c-sidebar:#ECECE6;--c-sidebar-hover:#E1E1D9;--c-selected:#FFFFFF;
   --c-panel:#FFFFFF;--c-card:#FFFFFF;--c-raised:#FFFFFF;--c-sunken:#F4F4F0;--c-hover:#F6F6F3;--c-chip:#F1F1EC;--c-mine:#EEF1F6;
   --c-text:#12131A;--c-text-2:#33363F;--c-text-3:#5C606C;--c-text-4:#666A75;--c-on-accent:#FFFFFF;
   --c-line:#E6E6E0;--c-line-strong:#D2D2CA;
@@ -57,7 +58,7 @@
    cards sit on a dim amber ground, never a glow. */
 [data-theme="dark"]{
   color-scheme:dark;
-  --c-app:#1A1B21;--c-sidebar:#121318;--c-sidebar-hover:#1E1F26;--c-selected:#262832;
+  --c-app:#1A1B21;--c-sidebar:#0F1014;--c-sidebar-hover:#1C1D24;--c-selected:#262832;
   --c-panel:#1A1B21;--c-card:#22232B;--c-raised:#22232B;--c-sunken:#16171C;--c-hover:#1F2027;--c-chip:#2A2C36;--c-mine:#2A2D3A;
   --c-text:#F1F1F4;--c-text-2:#D6D7DD;--c-text-3:#A3A6B1;--c-text-4:#8F929D;--c-on-accent:#121318;
   --c-line:#2B2D36;--c-line-strong:#3B3E49;
@@ -275,8 +276,9 @@ a,img,svg{-webkit-user-drag:none}
 /* 2 · sliding indicator behind segmented controls and tabs */
 .c-seg{position:relative;isolation:isolate}
 .c-seg-pill{position:absolute;z-index:-1;border-radius:inherit;transition:left 220ms var(--c-ease),width 220ms var(--c-ease),top 220ms var(--c-ease),height 220ms var(--c-ease);pointer-events:none}
-/* 3 · side panels slide in; 4 · dialogs and their backdrop */
-.c-panel{animation:c-panel 200ms var(--c-ease) both}
+/* 3 · side panels slide in (only the entrance: no transform is left behind, so a fixed sheet
+   opened inside one still covers the window); 4 · dialogs and their backdrop */
+.c-slide-in{animation:c-panel 200ms var(--c-ease) backwards}
 [role="dialog"][aria-modal="true"]{animation:c-dialog 180ms var(--c-ease) both}
 div:not(#root):has(> [role="dialog"][aria-modal="true"]){animation:c-fade 160ms ease both}
 /* 5 · copied / downloaded */

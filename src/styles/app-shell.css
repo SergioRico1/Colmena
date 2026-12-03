@@ -1,0 +1,102 @@
+/* The app shell: floating rounded panels on a ground (docs/SCREENS.md › Marco, 2026-12-03).
+   The sidebar lies flat on the ground as the rail; every place draws its content as one or more
+   panels beside it, with the same gutter between them and round the edge. The room started it
+   (styles/room.css); every place uses these classes instead of its own copies:
+     .c-ground        the content area beside the sidebar (components/v2/Shell.jsx › #contenido)
+     .c-panel         a rounded surface on the ground
+     .c-page          the one panel of a page that scrolls (Shell wraps a screen in it)
+     .c-split         a row of panels a screen lays out itself (Shell's `split`): a room, a chat
+                      and its side panel, the Bandeja's list and item, Código's task, Ajustes
+     .c-pill-header   a panel's first row: the place's name and its buttons in a pill
+                      (components/PageHeader.jsx draws it for the places)
+     .c-composer-card the box you write in: a raised card at the foot of a conversation
+   Dark is the hero; light is the same structure one step lighter. Gutters shrink below a
+   laptop and vanish on a phone, where the window is the panel. */
+:root{--c-gap:8px;--c-panel-r:var(--r-xl)}
+@media (max-width:1023.98px){:root{--c-gap:6px;--c-panel-r:var(--r-lg)}}
+@media (max-width:639.98px){:root{--c-gap:0px;--c-panel-r:0px}}
+
+.c-shell{background:var(--c-ground)}
+/* The sidebar sits on the ground itself: no gutter on its side, only round the other three. */
+.c-ground{box-sizing:border-box;padding:var(--c-gap) var(--c-gap) var(--c-gap) 0;background:var(--c-ground)}
+
+.c-panel,.c-split > aside{position:relative;box-sizing:border-box;min-width:0;border-radius:var(--c-panel-r);overflow:hidden;background:var(--c-app);box-shadow:0 0 0 1px var(--c-line),0 1px 2px rgb(var(--c-ink-rgb) / .04)}
+[data-theme="dark"] :is(.c-panel,.c-split > aside){box-shadow:0 0 0 1px rgb(255 255 255 / .04),0 18px 40px -24px rgb(0 0 0 / .8)}
+.c-page{height:100%;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--c-scroll) transparent}
+.c-split{position:relative;display:flex;align-items:stretch;gap:var(--c-gap);height:100%;min-width:0}
+/* Side panels drew their own edge against the conversation; floating, the gutter is the edge. */
+.c-split > aside,.c-split > .c-panel + .c-panel{border-left:0!important}
+/* A panel that keeps the conversation's width when a side panel opens. */
+.c-split > .c-grow{flex:999 1 520px;min-width:0;height:100%;display:flex;flex-direction:column}
+
+/* ── The pill header ─────────────────────────────────────────────────────────────────────────
+   A panel's first row: not a full-width bar with a rule under it but a pill inside the panel,
+   which also drags the window in the desktop app (its controls do not). */
+.c-pill-header{position:relative;z-index:5;flex:none;padding:8px 8px 0;background:var(--c-panel-bg,var(--c-app));-webkit-app-region:drag}
+.c-pill-header.is-sticky{position:sticky;top:0;padding-bottom:8px}
+.c-pill-header :is(a,button,input,select,textarea,label,form,[role="button"],[role="tab"],[tabindex]){-webkit-app-region:no-drag}
+.c-pill{--c-cut:var(--c-sunken);min-height:48px;display:flex;align-items:center;gap:12px;padding:0 6px 0 18px;box-sizing:border-box;border-radius:var(--r-pill);background:var(--c-sunken);box-shadow:inset 0 0 0 1px var(--c-line)}
+[data-theme="dark"] .c-pill{--c-cut:var(--c-hover);background:var(--c-hover)}
+.c-pill-title{flex:0 1 auto;min-width:0;margin:0;display:flex;align-items:center;gap:8px;font:600 var(--t-lead)/1.2 'Geist',system-ui,sans-serif;letter-spacing:-0.01em;white-space:nowrap}
+.c-pill-title > span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.c-pill-sub{flex:1 1 0;min-width:0;padding-left:12px;border-left:1px solid rgb(var(--c-ink-rgb) / .1);font-size:var(--t-meta);line-height:1.4;color:var(--c-text-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.c-pill-sub b{font-weight:600;color:var(--c-text-2)}
+.c-pill-acts{flex:none;display:flex;align-items:center;gap:4px;margin-left:auto}
+/* The buttons of a pill are pills too (their inline corner gives way). */
+.c-pill .v4-btn,.c-pill-acts > :is(a,button),.c-pill-acts > * > :is(a,button){border-radius:var(--r-pill)!important}
+/* A pill with nothing on its right keeps the same inner margin on both ends. */
+.c-pill:not(:has(.c-pill-acts)){padding-right:18px}
+/* Bands under a pill (what waits, hints) sit under it as cards, not edge-to-edge bars. */
+.c-grow > .c-pill-header ~ :is([role="note"],[role="status"]){margin:8px 8px 0!important;border-radius:var(--r-md);border:0!important}
+
+/* ── Segmented pill tabs ───────────────────────────────────────────────────────────────────
+   A small set of views in one panel (the room's live panel, Código's workspace) or the parts of a
+   place (Trabajo, Biblioteca): pills in a
+   sunken track, the chosen one raised. role="tab" and aria-selected come from the markup. */
+.sl-tabs{display:inline-flex;align-items:center;gap:2px;padding:3px;border-radius:var(--r-pill);background:var(--c-sunken);box-shadow:inset 0 0 0 1px var(--c-line)}
+[data-theme="dark"] .sl-tabs{background:var(--c-hover)}
+.sl-tab{height:32px;display:inline-flex;align-items:center;gap:6px;padding:0 12px;border:0;border-radius:var(--r-pill);background:transparent;color:var(--c-text-3);font-size:var(--t-meta);font-weight:600;cursor:pointer;white-space:nowrap}
+.sl-tab:hover{color:var(--c-text)}
+/* A tab that is a link to a part of a place (Trabajo, Biblioteca) says so with aria-current. */
+a.sl-tab{text-decoration:none}
+.sl-tab[aria-current="page"]{background:var(--c-raised);color:var(--c-text);box-shadow:var(--c-shadow-lift)}
+[data-theme="dark"] .sl-tab[aria-current="page"]{background:var(--c-chip)}
+.sl-tab[aria-selected="true"]{background:var(--c-raised);color:var(--c-text);box-shadow:var(--c-shadow-lift)}
+[data-theme="dark"] .sl-tab[aria-selected="true"]{background:var(--c-chip)}
+.sl-tab:disabled{opacity:.5;cursor:default}
+
+/* ── The composer card ───────────────────────────────────────────────────────────────────────
+   The box you write in floats over the end of a conversation as a raised card. In a chat or a
+   room it has two rows: what you write, then who it is for, attachments, dictation and send. Its
+   height never changes with a turn (the zero-layout-shift rule): the rows are fixed and the text
+   grows only as you type. */
+.c-composer-card{border-radius:var(--r-xl)!important;border-color:transparent!important;background:var(--c-raised)!important;box-shadow:0 0 0 1px var(--c-line-strong),var(--c-shadow-lift)!important}
+[data-theme="dark"] .c-composer-card{background:var(--c-card)!important;box-shadow:0 0 0 1px rgb(255 255 255 / .06),0 16px 36px -18px rgb(0 0 0 / .75)!important}
+.c-composer-card:focus-within{box-shadow:0 0 0 1.5px var(--c-accent),var(--c-shadow-lift)!important}
+.c-composer-card.v4-cbox{flex-wrap:wrap;row-gap:4px;padding:10px 10px 8px}
+.c-composer-card.v4-cbox > label:has(> textarea){order:-1;flex:1 1 100%!important;padding:0 2px 2px}
+.c-composer-card.v4-cbox > .v4-csep{display:none}
+.c-composer-card .v4-send{border-radius:var(--r-pill)}
+/* Dictating paints the card ink (components/v2/chat/Composer.jsx): the card keeps that colour. */
+.c-composer-card[data-rec="true"]{background:var(--c-btn)!important;color:var(--c-btn-text)}
+
+/* ── Sheets over the panels ──────────────────────────────────────────────────────────────────
+   Below a laptop a side panel opens over the conversation (responsive.css › .r-overlay): it
+   keeps the gutter and the corners, so it still reads as a panel. A phone has no gutter. */
+@media (min-width:640px) and (max-width:1023.98px){
+  .c-split > .r-overlay{top:var(--c-gap)!important;right:var(--c-gap)!important;bottom:var(--c-gap)!important;height:auto!important;border-radius:var(--c-panel-r)!important;box-shadow:0 0 0 1px var(--c-line-strong),var(--c-shadow-pop)!important}
+}
+/* A phone: the panel fills the window under the top bar. */
+@media (max-width:639.98px){
+  .c-pill-header{padding:6px 6px 0}
+  .c-pill{padding-left:14px}
+}
+
+/* ── Dialogs ─────────────────────────────────────────────────────────────────────────────────
+   A dialog (.c-dialog: the palette, sheets, confirmations) is a panel lifted off the ground:
+   the panels' corner, a ring instead of a border and the pop shadow. On a phone it is a full
+   sheet (responsive.css). */
+@media (min-width:640px){
+  .c-dialog{border-color:transparent!important;border-radius:var(--r-xl)!important;box-shadow:0 0 0 1px var(--c-line-strong),var(--c-shadow-pop)!important}
+  [data-theme="dark"] .c-dialog{box-shadow:0 0 0 1px rgb(255 255 255 / .08),var(--c-shadow-pop)!important}
+}

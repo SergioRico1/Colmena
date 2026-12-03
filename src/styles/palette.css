@@ -81,12 +81,13 @@
 .bj-tab:hover{background:var(--c-hover)}
 .bj-tab[aria-selected="true"]{background:var(--c-selected);color:var(--c-text);box-shadow:var(--c-shadow-lift)}
 @media (prefers-reduced-motion:reduce){.td-line,.bj-row,.bj-tab{transition:none}}
-/* Below a laptop the list takes the width; a row opens its item as a sheet over it. */
+/* Below a laptop the list panel takes the width; a row opens its item as a sheet over it, a panel
+   that keeps the gutter and the corners (none on a phone: --c-gap and --c-panel-r are 0 there). */
 .bj-close{display:none!important}
 @media (max-width:1023.98px){
-  .bj-list{flex:1 1 auto!important;border-right:0!important}
+  .bj-pane{flex:1 1 auto!important;min-width:0!important}
   .bj-detail{display:none}
-  .bj-detail[data-open="1"]{display:block;position:fixed;top:0;right:0;bottom:0;z-index:40;width:min(560px,100%);box-sizing:border-box;background:var(--c-app);box-shadow:var(--c-shadow-pop);animation:sheet .3s cubic-bezier(.2,.8,.2,1)}
+  .bj-detail[data-open="1"]{display:block;position:fixed;top:var(--c-gap);right:var(--c-gap);bottom:var(--c-gap);z-index:40;width:min(560px,calc(100% - 2 * var(--c-gap)));height:auto!important;box-sizing:border-box;border-radius:var(--c-panel-r);background:var(--c-app);box-shadow:0 0 0 1px var(--c-line-strong),var(--c-shadow-pop)!important;animation:sheet .3s cubic-bezier(.2,.8,.2,1)}
   .bj-close{display:inline-flex!important}
 }
 /* A room's header when its column narrows (a thread or a panel open beside it): the name and «…» stay. */

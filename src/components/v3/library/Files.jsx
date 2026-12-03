@@ -268,7 +268,7 @@ function Look({ a, bot, place, mission, onClose }) {
   const href = missionHref(mission);
   return (
     <div onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }} style={{ position: "fixed", inset: 0, zIndex: 60, display: "grid", placeItems: "center", padding: "40px 20px", background: "var(--c-scrim)", WebkitBackdropFilter: "blur(10px)", backdropFilter: "blur(10px)", animation: "fade .25s ease-out" }}>
-      <div ref={box} role="dialog" aria-modal="true" aria-labelledby="look-t" style={{ width: full ? "min(1240px, 100%)" : "min(980px, 100%)", maxHeight: "100%", overflow: "auto", display: "flex", flexWrap: "wrap", background: "var(--c-card)", border: "1px solid var(--c-line)", borderRadius: "var(--r-lg)", animation: "sheet .45s cubic-bezier(.2,.8,.2,1)" }}>
+      <div className="c-dialog" ref={box} role="dialog" aria-modal="true" aria-labelledby="look-t" style={{ width: full ? "min(1240px, 100%)" : "min(980px, 100%)", maxHeight: "100%", overflow: "auto", display: "flex", flexWrap: "wrap", background: "var(--c-card)", border: "1px solid var(--c-line)", borderRadius: "var(--r-lg)", animation: "sheet .45s cubic-bezier(.2,.8,.2,1)" }}>
         <div style={{ flex: full ? "1 1 100%" : "3 1 420px", minHeight: "420px", maxHeight: full ? "none" : "70vh", margin: "14px", borderRadius: "var(--r-xl)", boxShadow: "inset 0 0 0 1px rgb(var(--c-ink-rgb) / .05)", overflow: "auto", background: "var(--c-sunken)" }}>
           {binary ? <img src={`/api/artifacts/${encodeURIComponent(a.id)}/file`} alt={a.title} style={{ display: "block", width: "100%", height: "100%", minHeight: "420px", objectFit: "contain" }} /> : (
             <div style={{ padding: "26px 28px" }}><ArtifactContent a={data} loading={loading} error={error} /></div>

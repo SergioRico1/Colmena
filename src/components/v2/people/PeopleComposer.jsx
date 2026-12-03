@@ -129,7 +129,8 @@ export default function PeopleComposer({ others = [], mentionable = [], mineEnab
           })}
         </div>
       ) : null}
-      <div className="c-ring" style={{ display: "flex", alignItems: "flex-end", gap: "8px", padding: compact ? "6px" : "8px", background: "var(--c-card)", borderRadius: compact ? "var(--r-2xl)" : "var(--r-3xl)", boxShadow: "var(--c-shadow-pop)" }}>
+      {/* A conversation's composer card (styles/app-shell.css › .c-composer-card); a thread keeps its compact box. */}
+      <div className={compact ? "c-ring" : "c-ring c-composer-card"} style={{ display: "flex", alignItems: "flex-end", gap: "8px", padding: compact ? "6px" : "8px", ...(compact ? { background: "var(--c-card)", borderRadius: "var(--r-2xl)", boxShadow: "var(--c-shadow-pop)" } : null) }}>
         <FormatToggle bar={fmt} className="v4-ib" />
         <label style={{ flex: 1, display: "flex" }}>
           <span style={{ position: "absolute", width: "1px", height: "1px", overflow: "hidden", clip: "rect(0 0 0 0)" }}>{"Mensaje"}</span>

@@ -3,7 +3,7 @@ import { Ellipsis, History, Lightning, PencilLine, Play, Repeat, Settings2, Shie
 import { MenuButton } from "../components/Menu.js";
 import Shell from "../components/v2/Shell.jsx";
 import { BotPresence } from "../components/v2/Presence.jsx";
-import TrabajoHeader, { BotDot, trabajoMain } from "../components/v3/TrabajoHeader.jsx";
+import TrabajoHeader, { BotDot, TrabajoTop, trabajoMain } from "../components/v3/TrabajoHeader.jsx";
 import { useAction, useResource, useStore } from "../lib/store.jsx";
 import { del, patch, post } from "../lib/api.js";
 import { navigate, useRouter } from "../lib/router.jsx";
@@ -167,8 +167,10 @@ export default function RutinasV2() {
 
   return (
     <Shell active="trabajo" background="var(--c-app)">
-      <main style={trabajoMain()}>
-        <TrabajoHeader tab="rutinas" action={{ label: "Nueva rutina", onClick: openNew }} />
+      <main>
+      <TrabajoHeader action={{ label: "Nueva rutina", onClick: openNew }} />
+      <div style={trabajoMain()}>
+        <TrabajoTop tab="rutinas" />
         {open ? <RoutineBuilder team={team} skills={skills} missions={missions} initialWhat={query.texto || ""} initialWho={query.bot || null} onClose={() => setOpen(false)} onSaved={(id) => openChange(id, "when")} /> : null}
         {changingRule ? <RoutineBuilder key={changing + ":" + reloads} team={team} skills={skills} missions={missions} rule={changingRule} initialOpen={changingPart} onReload={() => setReloads((n) => n + 1)} onClose={() => setChanging(null)} /> : null}
         {/* Its red lines: who else decides them, and what it may do at its time with nobody there. */}
@@ -208,6 +210,7 @@ export default function RutinasV2() {
           ) : !loading && rows.length ? <p style={{ margin: 0, padding: "16px 4px", fontSize: "var(--t-body)", color: "var(--c-text-3)" }}>{{ hora: "Ninguna rutina por horario.", algo: "Ninguna rutina que salte cuando pasa algo.", recordatorio: "Sin recordatorios por tema.", encargo: "Sin tareas fijas." }[filter]}</p> : null}
           {filter === "recordatorio" ? <ReminderSample sample={intentList[0]} atlas={atlas} /> : null}
         </section>
+      </div>
       </main>
     </Shell>
   );

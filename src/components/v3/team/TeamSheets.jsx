@@ -30,7 +30,7 @@ export function Sheet({ id, title, sub = null, width = 540, onClose, children })
   const box = useDialogFocus({ onEscape: onClose });
   return (
     <div style={veil} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <section ref={box} role="dialog" aria-modal="true" aria-labelledby={id} style={cardStyle(width)}>
+      <section className="c-dialog" ref={box} role="dialog" aria-modal="true" aria-labelledby={id} style={cardStyle(width)}>
         <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: "12px" }}>
           <span style={{ display: "flex", flexDirection: "column", gap: "6px", minWidth: 0 }}>
             <h2 id={id} style={{ margin: 0, font: "600 var(--t-read)/1.3 'Geist', sans-serif", overflowWrap: "anywhere" }}>{title}</h2>

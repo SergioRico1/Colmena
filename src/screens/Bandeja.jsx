@@ -12,7 +12,8 @@ import { navigate } from "../lib/router.jsx";
 import { reversible, failure } from "../lib/undoToast.js";
 import { time } from "../lib/format.js";
 import { C, line } from "../lib/theme.js";
-import { B, H1, ONE, WAIT_COUNT } from "../lib/ui4.js";
+import { B, ONE, WAIT_COUNT } from "../lib/ui4.js";
+import PageHeader from "../components/PageHeader.jsx";
 
 // Bandeja (docs/SCREENS.md › Bandeja; server/inbox.mjs): everything that is for you in one list
 // — what needs you (honey: approvals, red lines, questions, plans, other people's requests,
@@ -136,25 +137,20 @@ export default function Bandeja({ query = {} }) {
   const [title, text] = EMPTY_TEXT[snoozed ? "todo" : filter];
 
   return (
-    <Shell active="bandeja" background="var(--c-app)" scroll={false}>
-      <main aria-labelledby="bandeja-t" style={{ height: "100%", display: "flex", flexDirection: "column", minWidth: 0 }}>
-        <header className="r-pad" style={{ flex: "none", padding: "22px 28px 0", display: "flex", flexDirection: "column", gap: "14px" }}>
-          <div className="r-wrap" style={{ display: "flex", alignItems: "flex-end", gap: "10px 16px" }}>
-            <div className="r-grow" style={{ flex: "1 1 auto", minWidth: 0 }}>
-              <h1 id="bandeja-t" style={{ ...H1, fontSize: "var(--t-headline)" }}>{"Bandeja"}</h1>
-              <p style={{ margin: "4px 0 0", fontSize: "var(--t-ui)", color: C.text3 }}>
-                {needs ? <b style={{ fontWeight: 600, color: C.text }}>{needs === 1 ? "1 cosa te necesita" : `${needs} cosas te necesitan`}</b> : "Nada te necesita"}
-                {" · "}{unread === 1 ? "1 mención o respuesta sin leer" : unread ? `${unread} menciones y respuestas sin leer` : "todo leído"}
-              </p>
-            </div>
-            <span style={{ display: "flex", alignItems: "center", gap: "4px" }}>
-              <button type="button" className="u4-ghost" onClick={readAll} disabled={!unread || filter === "necesita"} style={B.ghost}><Checks size={16} aria-hidden="true" />{"Marcar todo como leído"}</button>
-              <button type="button" className="u4-ghost" aria-pressed={snoozed} onClick={() => { setSnoozed((v) => !v); setCurrent(null); }} style={{ ...B.ghost, ...(snoozed ? { background: C.selected, color: C.text } : {}) }}>
-                <AlarmClock size={16} aria-hidden="true" />{"Pospuestos"}{inbox.counts?.snoozed ? <span style={{ color: C.text3, fontVariantNumeric: "tabular-nums" }}>{inbox.counts.snoozed}</span> : null}
-              </button>
-            </span>
-          </div>
-          <div role="tablist" aria-label="Qué ver" className="r-scroll-x" style={{ display: "flex", gap: "4px", paddingBottom: "12px", borderBottom: line() }}>
+    <Shell active="bandeja" split>
+      {/* Two panels (styles/app-shell.css): the list with the place's pill and its filters, then the item. */}
+      <main aria-labelledby="bandeja-t" className="c-split">
+        <div className="c-panel bj-pane" style={{ flex: "0 1 460px", minWidth: "340px", height: "100%", display: "flex", flexDirection: "column" }}>
+        <PageHeader id="bandeja-t" title="Bandeja" sticky={false}
+          sub={<>{needs ? <b>{needs === 1 ? "1 cosa te necesita" : `${needs} cosas te necesitan`}</b> : "Nada te necesita"}{" · "}{unread === 1 ? "1 sin leer" : unread ? `${unread} sin leer` : "todo leído"}</>}
+          actions={<>
+            <button type="button" className="v4-ib" aria-label="Marcar todo como leído" title="Marcar todo como leído" onClick={readAll} disabled={!unread || filter === "necesita"}><Checks size={18} aria-hidden="true" /></button>
+            <button type="button" className="v4-ib" aria-label={inbox.counts?.snoozed ? `Pospuestos, ${inbox.counts.snoozed}` : "Pospuestos"} title="Pospuestos" aria-pressed={snoozed} onClick={() => { setSnoozed((v) => !v); setCurrent(null); }} style={snoozed ? { background: C.selected, color: C.text } : undefined}>
+              <AlarmClock size={18} aria-hidden="true" />
+            </button>
+          </>} />
+        <div className="r-pad" style={{ flex: "none", padding: "10px 16px 0", display: "flex", flexDirection: "column", gap: "10px" }}>
+          <div role="tablist" aria-label="Qué ver" className="r-scroll-x" style={{ display: "flex", gap: "4px", paddingBottom: "10px", borderBottom: line() }}>
             {FILTERS.map((f) => {
               const n = counts[f.id];
               const on = f.id === filter && !snoozed;
@@ -169,10 +165,9 @@ export default function Bandeja({ query = {} }) {
             })}
           </div>
           {error ? <p role="alert" style={{ margin: "-4px 0 0", fontSize: "var(--t-meta)", color: C.error }}>{error}</p> : null}
-        </header>
-        <div style={{ flex: 1, minHeight: 0, display: "flex" }}>
+        </div>
           <div ref={listRef} className="bj-list" role="listbox" tabIndex={0} aria-label={snoozed ? "Pospuestos" : FILTERS.find((f) => f.id === filter).label} aria-activedescendant={selected ? "bj-" + selected.key : undefined}
-            style={{ flex: "0 1 440px", minWidth: 0, overflowY: "auto", overscrollBehavior: "contain", padding: "8px 12px 24px 16px", borderRight: line() }}>
+            style={{ flex: "1 1 auto", minHeight: 0, overflowY: "auto", overscrollBehavior: "contain", padding: "8px 8px 24px 8px" }}>
             {inbox.loading && !items.length ? <ListSkeleton /> : null}
             {!inbox.loading && !items.length ? (
               <div style={{ padding: "48px 16px", display: "flex", flexDirection: "column", alignItems: "center", gap: "10px", textAlign: "center" }}>
@@ -191,14 +186,14 @@ export default function Bandeja({ query = {} }) {
             <span ref={end} aria-hidden="true" style={{ display: "block", height: "1px" }} />
             {inbox.more ? <button type="button" className="u4-sec" onClick={() => inbox.loadMore().catch((e) => setError(e.message))} style={{ ...B.secondary, margin: "8px auto 0", display: "flex" }}>{"Cargar más"}</button> : null}
           </div>
-          <section aria-label="Detalle" className="bj-detail" data-open={sheet && selected ? "1" : undefined} style={{ flex: "1 1 0", minWidth: 0, overflowY: "auto", padding: "24px 32px 40px" }}>
+        </div>
+          <section aria-label="Detalle" className="c-panel bj-detail" data-open={sheet && selected ? "1" : undefined} style={{ flex: "1 1 0", minWidth: 0, height: "100%", overflowY: "auto", overscrollBehavior: "contain", padding: "24px 32px 40px" }}>
             <button type="button" className="v4-ib bj-close" aria-label="Cerrar" title="Cerrar (Esc)" onClick={() => { setSheet(false); listRef.current?.focus({ preventScroll: true }); }} style={{ float: "right", marginTop: "-8px" }}><X size={18} aria-hidden="true" /></button>
             {selected ? <Detail key={selected.key} item={selected} store={{ approvals, missions, watchNotes, approvalAsks: store.approvalAsks || [], waiting: store.waiting || [] }} bots={bots} botOf={botOf} onOpen={() => open(selected)} onDone={() => done(selected)} onSnooze={(at) => snooze(selected, at)} /> : null}
             <p className="r-hide-touch" style={{ margin: "28px 0 0", fontSize: "var(--t-caption)", color: C.text3 }}>
               <Kbd>j</Kbd> <Kbd>k</Kbd>{" para moverte · "}<Kbd>Intro</Kbd>{" para ir al mensaje · "}<Kbd>e</Kbd>{" para marcarlo hecho"}
             </p>
           </section>
-        </div>
       </main>
     </Shell>
   );

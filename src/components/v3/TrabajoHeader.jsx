@@ -1,14 +1,15 @@
 import { navigate } from "../../lib/router.jsx";
 import { useStore } from "../../lib/store.jsx";
 import { C, line } from "../../lib/theme.js";
-import { B, H1, LEAD, ONE } from "../../lib/ui4.js";
+import { B, ONE } from "../../lib/ui4.js";
+import PageHeader from "../PageHeader.jsx";
 import { elapsed, workingNow } from "../../lib/workingNow.js";
 import { needsOf } from "../v2/needs.js";
 import BotFace from "../BotFace.jsx";
 import { Plus } from "../Icon.js";
 
-// Colmena 4 · the head of «Trabajo» (design/v4): the place's title and the one sentence that
-// explains it, the main action on the right, «Trabajando ahora» (the bots at work this moment,
+// Colmena 4 · the head of «Trabajo» (design/v4): the place's pill (its title, the one sentence
+// that explains it and the main action, components/PageHeader.jsx), then «Trabajando ahora» (the bots at work this moment,
 // what each is doing and since when, then the ones waiting for you) and the three tabs ordered
 // by time: once (Tareas), every so often (Rutinas), long term (Objetivos).
 
@@ -20,7 +21,7 @@ export const TRABAJO_TABS = [
 
 /** The page column every Trabajo screen sits in: one width for the three tabs, so the left
  *  edge of the text does not move when you switch. */
-export const trabajoMain = () => ({ maxWidth: "1180px", margin: "0 auto", padding: "28px clamp(20px, 3.4vw, 40px) 56px", display: "flex", flexDirection: "column", gap: "20px" });
+export const trabajoMain = () => ({ maxWidth: "1180px", margin: "0 auto", padding: "20px clamp(20px, 3.4vw, 40px) 56px", display: "flex", flexDirection: "column", gap: "20px" });
 
 const go = (href) => (e) => {
   if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
@@ -28,32 +29,31 @@ const go = (href) => (e) => {
   navigate(href);
 };
 
-/** `tab`: tareas | rutinas | objetivos. `action`: { label, onClick } for the ink button. `counts`: optional { tareas: n, … }. */
-export default function TrabajoHeader({ tab, action = null, counts = null }) {
+/** The pill at the top of the panel. `action`: { label, onClick } for the ink button. */
+export default function TrabajoHeader({ action = null }) {
+  return (
+    <PageHeader title="Trabajo" sub="Todo lo que hacen tus bots: una vez, cada cierto tiempo o a largo plazo." actions={action ? (
+      <button type="button" onClick={action.onClick} className="u4-pri" style={{ ...B.primary, ...B.lg }}>
+        <Plus size={16} weight="bold" />
+        {action.label}
+      </button>
+    ) : null} />
+  );
+}
+
+/** Under the pill, in the page column: who is at work, then the three tabs. `tab`: tareas | rutinas | objetivos. `counts`: optional { tareas: n, … }. */
+export function TrabajoTop({ tab, counts = null }) {
   return (
     <>
-      <header style={{ display: "flex", flexWrap: "wrap", alignItems: "flex-start", justifyContent: "space-between", gap: "12px 16px" }}>
-        <div style={{ minWidth: 0 }}>
-          <h1 style={H1}>{"Trabajo"}</h1>
-          <p style={LEAD}>{"Todo lo que hacen tus bots: una vez, cada cierto tiempo o a largo plazo."}</p>
-        </div>
-        {action ? (
-          <button type="button" onClick={action.onClick} className="u4-pri" style={{ ...B.primary, ...B.lg }}>
-            <Plus size={16} weight="bold" />
-            {action.label}
-          </button>
-        ) : null}
-      </header>
       <WorkingStrip />
-      <nav aria-label="Partes de Trabajo" className="r-scroll-x" style={{ display: "flex", gap: "2px", borderBottom: line(), overflowX: "auto" }}>
+      <nav aria-label="Partes de Trabajo" className="sl-tabs r-scroll-x" style={{ alignSelf: "flex-start", maxWidth: "100%", overflowX: "auto" }}>
         {TRABAJO_TABS.map((t) => {
           const on = t.id === tab;
           const n = counts?.[t.id];
           return (
-            <a key={t.id} href={t.href} onClick={go(t.href)} aria-current={on ? "page" : undefined}
-              style={{ flex: "none", height: "40px", padding: "0 12px", display: "inline-flex", alignItems: "center", gap: "8px", borderBottom: `2px solid ${on ? C.text : "transparent"}`, marginBottom: "-1px", color: on ? C.text : C.text2, fontSize: "var(--t-ui)", fontWeight: on ? 600 : 500 }}>
+            <a key={t.id} href={t.href} onClick={go(t.href)} aria-current={on ? "page" : undefined} className="sl-tab" style={{ flex: "none", height: "34px", padding: "0 14px", fontSize: "var(--t-ui)" }}>
               {t.label}
-              <span style={{ fontSize: "var(--t-caption)", fontWeight: 400, color: C.text3 }}>{t.hint}</span>
+              <span className="r-hide-phone" style={{ fontSize: "var(--t-caption)", fontWeight: 400, color: C.text3 }}>{t.hint}</span>
               {n ? <span style={{ minWidth: "20px", height: "20px", padding: "0 6px", display: "grid", placeItems: "center", borderRadius: "var(--r-pill)", background: C.chip, fontSize: "var(--t-micro)", fontWeight: 600, color: C.text, fontVariantNumeric: "tabular-nums" }}>{n}</span> : null}
             </a>
           );

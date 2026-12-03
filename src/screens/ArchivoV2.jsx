@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import Shell from "../components/v2/Shell.jsx";
+import PageHeader from "../components/PageHeader.jsx";
 import MemoryImport from "../components/library/MemoryImport.jsx";
 import Files from "../components/v3/library/Files.jsx";
 import Skills from "../components/v3/library/Skills.jsx";
@@ -46,31 +47,26 @@ export default function ArchivoV2({ params = {}, query = {} }) {
     setNote(ok !== undefined ? { text: `«${files[0].name}» importada. Revisa sus pasos antes de activarla.` } : { error: true, text: act.error || "No se pudo importar" });
   };
   const action = tab === "habilidades"
-    ? <button type="button" onClick={importSkill} disabled={act.busy} style={{ height: "36px", padding: "0 14px", border: "1px solid rgb(var(--c-ink-rgb) / .16)", borderRadius: "var(--r-sm)", background: "var(--c-card)", fontSize: "var(--t-ui)", fontWeight: "500", cursor: "pointer" }}>{"Importar una habilidad"}</button>
+    ? <button type="button" onClick={importSkill} disabled={act.busy} style={{ height: "36px", padding: "0 14px", border: "1px solid rgb(var(--c-ink-rgb) / .16)", borderRadius: "var(--r-pill)", background: "var(--c-card)", color: "var(--c-text)", fontSize: "var(--t-ui)", fontWeight: "500", cursor: "pointer" }}>{"Importar una habilidad"}</button>
     : tab === "memoria"
-      ? <button type="button" onClick={() => setImporting(true)} style={{ height: "36px", padding: "0 14px", border: "1px solid rgb(var(--c-ink-rgb) / .16)", borderRadius: "var(--r-sm)", background: "var(--c-card)", fontSize: "var(--t-ui)", fontWeight: "500", cursor: "pointer" }}>{"Importar de ChatGPT"}</button>
+      ? <button type="button" onClick={() => setImporting(true)} style={{ height: "36px", padding: "0 14px", border: "1px solid rgb(var(--c-ink-rgb) / .16)", borderRadius: "var(--r-pill)", background: "var(--c-card)", color: "var(--c-text)", fontSize: "var(--t-ui)", fontWeight: "500", cursor: "pointer" }}>{"Importar de ChatGPT"}</button>
       : tab === "notas" && params.slug === undefined
         ? <NotesActions onNew={() => setNoteDialog("new")} onImport={() => setNoteDialog("import")} />
         : null;
 
   return (
     <Shell active="biblioteca" background="var(--c-app)">
-      <main style={{ maxWidth: WIDTH, margin: "0 auto", padding: "44px clamp(20px, 4vw, 48px) 64px", display: "flex", flexDirection: "column", gap: "22px" }}>
-        <header style={{ display: "flex", flexWrap: "wrap", alignItems: "flex-end", justifyContent: "space-between", gap: "16px" }}>
-          <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-            <h1 style={{ margin: "0", font: "700 var(--t-headline)/1.15 'Bricolage Grotesque', 'Geist', sans-serif", letterSpacing: "-0.015em" }}>{"Biblioteca"}</h1>
-            <p style={{ margin: "0", fontSize: "var(--t-read)", color: "var(--c-text-2)" }}>{"Lo que producen tus bots y lo que saben: archivos, notas, habilidades y memoria."}</p>
-          </div>
-          {action}
-        </header>
-        <nav aria-label="Partes de la Biblioteca" style={{ display: "flex", flexWrap: "wrap", gap: "4px", borderBottom: "1px solid rgb(var(--c-ink-rgb) / .1)" }}>
+      <main>
+      <PageHeader title="Biblioteca" sub="Lo que producen tus bots y lo que saben: archivos, notas, habilidades y memoria." actions={action} />
+      <div style={{ maxWidth: WIDTH, margin: "0 auto", padding: "20px clamp(20px, 4vw, 48px) 64px", display: "flex", flexDirection: "column", gap: "22px" }}>
+        <nav aria-label="Partes de la Biblioteca" className="sl-tabs r-scroll-x" style={{ alignSelf: "flex-start", maxWidth: "100%", overflowX: "auto" }}>
           {TABS.map((t) => {
             const on = t.id === tab;
             return (
-              <a key={t.id} href={`/biblioteca/${t.id}`} aria-current={on ? "page" : undefined} style={{ height: "44px", padding: "0 14px", display: "inline-flex", alignItems: "center", gap: "8px", borderBottom: on ? "2px solid var(--c-text)" : undefined, marginBottom: on ? "-1px" : undefined, color: on ? "var(--c-text)" : "var(--c-text-2)", fontSize: "var(--t-body)", fontWeight: on ? "600" : "500" }}>
+              <a key={t.id} href={`/biblioteca/${t.id}`} aria-current={on ? "page" : undefined} className="sl-tab" style={{ flex: "none", height: "34px", padding: "0 14px", fontSize: "var(--t-ui)" }}>
                 {t.label}
                 {t.id === "habilidades" && pending ? <span aria-label={`${pending} por revisar`} style={{ minWidth: "20px", height: "20px", padding: "0 6px", display: "grid", placeItems: "center", borderRadius: "var(--r-pill)", background: "rgb(var(--c-ink-rgb) / .1)", color: "var(--c-text)", fontSize: "var(--t-caption)", fontWeight: "600" }}>{String(pending)}</span> : null}
-                {t.sub ? <span style={{ fontSize: "var(--t-meta)", color: "var(--c-text-3)" }}>{t.sub}</span> : null}
+                {t.sub ? <span className="r-hide-phone" style={{ fontSize: "var(--t-caption)", fontWeight: 400, color: "var(--c-text-3)" }}>{t.sub}</span> : null}
               </a>
             );
           })}
@@ -79,6 +75,7 @@ export default function ArchivoV2({ params = {}, query = {} }) {
         {tab === "notas" ? <Notes slug={params.slug ?? null} query={query} bots={bots} missions={missions} expert={expert} dialog={noteDialog} onDialog={setNoteDialog} /> : null}
         {tab === "habilidades" ? <Skills skills={skills} bots={bots} expert={expert} note={note} /> : null}
         {tab === "memoria" ? <Memory memories={memories} bots={bots} missions={missions} expert={expert} /> : null}
+      </div>
       </main>
       {importing ? <MemoryImport onClose={() => setImporting(false)} /> : null}
     </Shell>

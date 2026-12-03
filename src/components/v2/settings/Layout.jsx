@@ -23,11 +23,14 @@ const STYLE = `
 [data-setting]{transition:background .6s ease}
 [data-setting][data-lit="1"]{background:rgb(var(--c-ink-rgb) / .045)!important}
 .st-back,.st-back-h{display:none}
+.st-pill-sub{white-space:normal!important;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.st-lead-phone{display:none}
+@media (max-width:639.98px){.st-lead-phone{display:block}}
 @media (max-width:${NARROW}px){
-  .st-wrap{flex-direction:column!important}
-  .st-nav{position:static!important;width:auto!important;flex:none!important;height:auto!important;min-height:0!important;padding:32px clamp(16px,4vw,28px) 20px!important}
-  .st-wrap[data-open="1"] .st-nav{display:none!important}
-  .st-wrap[data-open="0"] .st-body{display:none!important}
+  .st-navpane,.st-pane{flex:1 1 auto!important;width:auto!important}
+  .st-nav{padding:8px clamp(10px,3vw,22px) 20px!important}
+  .st-wrap[data-open="1"] .st-navpane{display:none!important}
+  .st-wrap[data-open="0"] .st-pane{display:none!important}
   .st-wrap[data-open="0"] .st-nav-item[aria-current="page"]{background:transparent;box-shadow:none;font-weight:500!important}
   .st-back{display:inline-flex}
   .st-back-h{display:block}
@@ -73,6 +76,8 @@ function useAnchor(ready) {
 const itemStyle = (on) => ({ minHeight: "40px", display: "flex", alignItems: "center", gap: "10px", padding: "0 10px", borderRadius: "var(--r-md)", fontSize: "var(--t-body)", fontWeight: on ? 600 : 500, color: "var(--c-text)", textDecoration: "none" });
 
 const TONE = { ok: C.okInk, error: C.error, quiet: C.text3, news: C.accentInk };
+/** «‹ Ajustes» or «‹ <sección>», at the start of a section's pill. */
+const BACK = { flex: "none", display: "inline-flex", alignItems: "center", gap: "4px", height: "32px", marginLeft: "-10px", padding: "0 12px 0 6px", borderRadius: "var(--r-pill)", background: "rgb(var(--c-ink-rgb) / .06)", color: "var(--c-text)", fontSize: "var(--t-meta)", fontWeight: 600, textDecoration: "none" };
 
 /** A section's status beside its name: a word or two and, when it matters, a dot. */
 function Tag({ tag }) {
@@ -118,8 +123,7 @@ function Nav({ active, tags }) {
   };
   const groups = groupedSections(expert, { desktop: isDesktopApp() });
   return (
-    <nav className="st-nav" aria-label="Secciones de Ajustes" style={{ flex: "0 0 300px", minWidth: 0, position: "sticky", top: 0, display: "flex", flexDirection: "column", gap: "4px", minHeight: "100vh", padding: "40px 14px 24px 22px", boxSizing: "border-box" }}>
-      <h1 style={{ margin: "0 0 14px 8px", font: "700 var(--t-headline)/1.15 'Bricolage Grotesque', 'Geist', sans-serif", letterSpacing: "-0.015em" }}>Ajustes</h1>
+    <nav className="st-nav" aria-label="Secciones de Ajustes" style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: "4px", padding: "12px 14px 24px", boxSizing: "border-box" }}>
       <label style={{ flex: "none", display: "flex", alignItems: "center", gap: "8px", height: "40px", marginBottom: "10px", padding: "0 12px", borderRadius: "var(--r-md)", background: "var(--c-card)", border: "1px solid rgb(var(--c-ink-rgb) / .08)" }}>
         <Search size={15} color={C.text3} />
         <span style={srOnly}>Buscar un ajuste</span>
@@ -185,37 +189,46 @@ export default function SettingsLayout({ active, open = true, back = null, tags 
   const head = title ?? section?.label;
   const sub = lead ?? (back ? null : section?.lead);
   return (
-    <Shell active="ajustes" background="var(--c-app)" extraCss={STYLE + extraCss}>
-      <div className="st-wrap" data-open={open ? "1" : "0"} style={{ display: "flex", alignItems: "flex-start", minHeight: "100%" }}>
-        <Nav active={active} tags={tags} />
-        <main className="st-body" style={{ flex: "999 1 480px", minWidth: 0, maxWidth: width + "px", padding: "40px clamp(20px, 3vw, 40px) 64px", display: "flex", flexDirection: "column", gap: "18px", boxSizing: "border-box" }}>
-          {parent ? (
-            <a href={"/ajustes/" + parent.id} onClick={(e) => { e.preventDefault(); navigate("/ajustes/" + parent.id); }} style={{ alignSelf: "flex-start", display: "inline-flex", alignItems: "center", gap: "4px", height: "32px", padding: "0 12px 0 6px", borderRadius: "var(--r-sm)", background: "rgb(var(--c-ink-rgb) / .05)", color: "var(--c-text)", fontSize: "var(--t-ui)", fontWeight: 600, textDecoration: "none" }}>
-              <ChevronLeft size={15} strokeWidth={2.2} aria-hidden="true" />{parent.label}
-            </a>
-          ) : (
-            // Narrow, the list and its «Ajustes» heading give way to the section: the way back is the page heading.
-            <h1 className="st-back-h" style={{ alignSelf: "flex-start", margin: 0, font: "inherit" }}><a className="st-back" href="/ajustes" onClick={(e) => { e.preventDefault(); navigate("/ajustes"); }} style={{ alignSelf: "flex-start", alignItems: "center", gap: "4px", height: "32px", padding: "0 12px 0 6px", borderRadius: "var(--r-sm)", background: "rgb(var(--c-ink-rgb) / .05)", color: "var(--c-text)", fontSize: "var(--t-ui)", fontWeight: 600, textDecoration: "none" }}>
-              <ChevronLeft size={15} strokeWidth={2.2} aria-hidden="true" />Ajustes
-            </a></h1>
-          )}
-          {head || sub ? (
-            <header style={{ display: "flex", flexWrap: "wrap", alignItems: "flex-end", justifyContent: "space-between", gap: "12px", marginBottom: "6px" }}>
-              <div style={{ flex: "1 1 360px", minWidth: 0, display: "flex", flexDirection: "column", gap: "6px" }}>
-                {head ? <h2 style={{ margin: 0, font: "600 var(--t-title)/1.25 'Geist', sans-serif", letterSpacing: "-0.01em" }}>{head}</h2> : null}
-                {sub ? <p style={{ margin: 0, maxWidth: "62ch", fontSize: "var(--t-body)", lineHeight: 1.5, color: "var(--c-text-2)" }}>{sub}</p> : null}
-                {status ? (
-                  <p role="status" style={{ margin: "4px 0 0", display: "inline-flex", alignItems: "center", gap: "8px", fontSize: "var(--t-ui)", fontWeight: 500, color: TONE[status.tone] || C.text2 }}>
-                    <span aria-hidden="true" style={{ flex: "none", width: "8px", height: "8px", borderRadius: "var(--r-circle)", background: status.tone === "ok" ? C.ok : status.tone === "error" ? C.error : status.tone === "news" ? C.accentInk : C.text4 }} />
-                    {status.label || status.text}
-                  </p>
-                ) : null}
+    <Shell active="ajustes" split extraCss={STYLE + extraCss}>
+      {/* Two panels (styles/app-shell.css): the sections under «Ajustes» in a pill, then the chosen
+          section with its own pill (title, what it is for, its button). */}
+      <div className="st-wrap c-split" data-open={open ? "1" : "0"}>
+        <div className="c-panel c-page st-navpane" style={{ flex: "0 0 300px", overflowY: "auto" }}>
+          <header className="c-pill-header is-sticky"><div className="c-pill"><h1 className="c-pill-title"><span>{"Ajustes"}</span></h1></div></header>
+          <Nav active={active} tags={tags} />
+        </div>
+        <div className="c-panel c-page st-pane" style={{ flex: "999 1 480px", overflowY: "auto" }}>
+          <main className="st-body" style={{ minWidth: 0, display: "flex", flexDirection: "column", boxSizing: "border-box" }}>
+            <header className="c-pill-header is-sticky">
+              <div className="c-pill" style={sub ? { padding: "6px 6px 6px 18px" } : undefined}>
+                {parent ? (
+                  <a href={"/ajustes/" + parent.id} onClick={(e) => { e.preventDefault(); navigate("/ajustes/" + parent.id); }} style={BACK}>
+                    <ChevronLeft size={15} strokeWidth={2.2} aria-hidden="true" />{parent.label}
+                  </a>
+                ) : (
+                  // Narrow, the list and its «Ajustes» heading give way to the section: the way back is the page heading.
+                  <h1 className="st-back-h" style={{ flex: "none", margin: 0, font: "inherit" }}><a className="st-back" href="/ajustes" onClick={(e) => { e.preventDefault(); navigate("/ajustes"); }} style={BACK}>
+                    <ChevronLeft size={15} strokeWidth={2.2} aria-hidden="true" />Ajustes
+                  </a></h1>
+                )}
+                {head ? <h2 className="c-pill-title"><span>{head}</span></h2> : null}
+                {sub ? <p className="c-pill-sub st-pill-sub r-hide-phone" style={{ margin: 0 }}>{sub}</p> : <span style={{ flex: 1 }} />}
+                {aside ? <div className="c-pill-acts">{aside}</div> : null}
               </div>
-              {aside}
             </header>
-          ) : null}
-          {children}
-        </main>
+            <div style={{ width: "100%", maxWidth: width + "px", padding: "20px clamp(20px, 3vw, 40px) 64px", display: "flex", flexDirection: "column", gap: "18px", boxSizing: "border-box" }}>
+              {/* On a phone the pill has no room for what the section is for: it goes first in the column. */}
+              {sub ? <p className="st-lead-phone" style={{ margin: 0, fontSize: "var(--t-body)", lineHeight: 1.5, color: "var(--c-text-2)" }}>{sub}</p> : null}
+              {status ? (
+                <p role="status" style={{ margin: 0, display: "inline-flex", alignItems: "center", gap: "8px", fontSize: "var(--t-ui)", fontWeight: 500, color: TONE[status.tone] || C.text2 }}>
+                  <span aria-hidden="true" style={{ flex: "none", width: "8px", height: "8px", borderRadius: "var(--r-circle)", background: status.tone === "ok" ? C.ok : status.tone === "error" ? C.error : status.tone === "news" ? C.accentInk : C.text4 }} />
+                  {status.label || status.text}
+                </p>
+              ) : null}
+              {children}
+            </div>
+          </main>
+        </div>
       </div>
     </Shell>
   );

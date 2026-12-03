@@ -562,9 +562,9 @@ export default function Sidebar({ active = "inicio" }) {
   return (
     <>
     {topBar}
-    {bp === "tablet" && drawer ? <div aria-hidden="true" style={{ flex: "none", width: "68px", background: C.sidebar, borderRight: line() }} /> : null}
+    {bp === "tablet" && drawer ? <div aria-hidden="true" style={{ flex: "none", width: "68px", background: C.sidebar }} /> : null}
     {drawerOpen ? <div aria-hidden="true" className="c-drawer-scrim" onClick={() => setDrawer(false)} /> : null}
-    <nav id="colmena-sidebar" aria-label="Colmena: equipo, sitios y conversaciones" data-v3-sidebar={folded ? "folded" : "open"} data-drawer={compact ? (drawer ? "open" : "closed") : undefined} inert={bp === "phone" && !drawer ? true : undefined} onClick={compact ? (e) => { if (e.target.closest?.("a[href]")) setDrawer(false); } : undefined} style={{ position: "relative", zIndex: "40", boxSizing: "border-box", flex: "none", width: width + "px", height: "100%", minHeight: "0", display: "flex", flexDirection: "column", alignItems: folded ? "center" : "stretch", background: C.sidebar, borderRight: line(), fontFamily: font, color: C.text, WebkitFontSmoothing: "antialiased", WebkitAppRegion: "drag", transition: "width .18s ease", "--c-cut": C.sidebar }}>
+    <nav id="colmena-sidebar" aria-label="Colmena: equipo, sitios y conversaciones" data-v3-sidebar={folded ? "folded" : "open"} data-drawer={compact ? (drawer ? "open" : "closed") : undefined} inert={bp === "phone" && !drawer ? true : undefined} onClick={compact ? (e) => { if (e.target.closest?.("a[href]")) setDrawer(false); } : undefined} style={{ position: "relative", zIndex: "40", boxSizing: "border-box", flex: "none", width: width + "px", height: "100%", minHeight: "0", display: "flex", flexDirection: "column", alignItems: folded ? "center" : "stretch", background: C.sidebar, fontFamily: font, color: C.text, WebkitFontSmoothing: "antialiased", WebkitAppRegion: "drag", transition: "width .18s ease", "--c-cut": C.sidebar }}>
       <style>{SIDEBAR_CSS}</style>
       {/* A corner of the home page's comb: honey while something waits for you, a breath while a bot works. */}
       <SidebarComb folded={folded} waiting={model.waitingCount > 0} working={model.bots.some((b) => b.state === "working" || b.busy)} />

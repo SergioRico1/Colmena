@@ -18,7 +18,7 @@ import { buildRows, TimelineRow, withoutGoalMark, BOT_ROWS } from "../components
 import { findingContext, findingsText, stepsOf } from "../components/v2/code/model.js";
 import { addContext } from "../components/v2/code/Extras.jsx";
 import { useCodeLive, useCodeProjects, useCodeTask } from "../components/v2/code/useCode.js";
-import { C, HEAD, MONO, SHEET, CODE_CSS, BTN, BotShape, botOf } from "../components/v2/code/parts.jsx";
+import { C, MONO, SHEET, CODE_CSS, BTN, BotShape, botOf } from "../components/v2/code/parts.jsx";
 import Markdown from "../components/room/Markdown.jsx";
 import { del, patch, post } from "../lib/api.js";
 import { navigate } from "../lib/router.jsx";
@@ -477,6 +477,8 @@ function TaskScreen({ taskId, engines = [], github = null, panel, wide, onPanel,
       { label: "Ver los cambios", icon: FilesIcon, shortcut: "Ctrl+1", onSelect: () => { onPanel(true); setTab("cambios"); } },
     ] },
     { group: "Ver", items: [
+      // Also here: a narrow chat panel leaves the button out of its header.
+      { label: "Abrir en el editor", icon: SquareArrowOutUpRight, onSelect: openEditor },
       { label: "Panel de trabajo", icon: PanelRight, checked: !!panel, shortcut: "Ctrl+J", onSelect: () => onPanel(!panel) },
       // Explorer / Finder opens on the computer Colmena runs on: only from the desktop app.
       isDesktopApp() ? { label: "Abrir la carpeta de la copia", icon: FolderOpen, onSelect: openFolder } : null,
@@ -485,19 +487,15 @@ function TaskScreen({ taskId, engines = [], github = null, panel, wide, onPanel,
     ...taskActions(task, true),
   ];
   const tabDot = (id) => (id === "pr" && ciFailing ? "var(--c-error)" : id === "cambios" && findings.length ? "var(--c-error)" : null);
-  return (
-    <div ref={sectionRef} style={{ flex: 1, minWidth: 0, height: "100%", display: "flex", flexDirection: "column" }}>
-      <header style={{ position: "relative", flex: "none", display: "flex", flexWrap: "wrap", alignItems: "center", gap: "10px 16px", padding: "14px 24px 12px", borderBottom: "1px solid var(--c-line)" }}>
-        <div style={{ flex: "1 1 380px", minWidth: 0, display: "flex", flexDirection: "column", gap: "6px" }}>
-          <nav aria-label="Miga" style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "var(--t-meta)", color: C.muted }}>
-            <a href="/codigo" style={{ color: C.muted }}>Código</a><span aria-hidden="true">›</span><span style={{ fontFamily: MONO }}>{project?.name || "proyecto"}</span>
-          </nav>
-          <h1 title={task.title} style={{ margin: 0, font: `600 var(--t-title)/1.2 ${HEAD}`, letterSpacing: "-0.015em", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{task.title}</h1>
-          <TaskChips task={task} project={project} running={running} />
-        </div>
-        <div style={{ position: "relative", display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px" }}>
+  // The task's header (styles/app-shell.css › .c-pill-header): its title and buttons in a pill,
+  // where it is and its chips (branch, PR, state) on the line under it.
+  const head = (
+    <header className="c-pill-header" style={{ background: "transparent" }}>
+      <div className="c-pill r-wrap code-pill" style={{ position: "relative" }}>
+        <h1 className="c-pill-title r-grow" title={task.title} style={{ flex: "1 1 auto", minWidth: "80px" }}><span>{task.title}</span></h1>
+        <div className="c-pill-acts" style={{ position: "relative" }}>
           <TaskPeople taskId={task.id} project={project ? { id: project.id, name: project.name } : null} look={{ ...BTN.outline, fontSize: "var(--t-ui)", fontWeight: 400 }} />
-          <button type="button" onClick={openEditor} title={"Abre la copia de la tarea en VS Code, Cursor o Windsurf: " + task.cwd} style={BTN.outline}><SquareArrowOutUpRight size={16} aria-hidden="true" />Abrir en el editor</button>
+          <button type="button" onClick={openEditor} title={"Abre la copia de la tarea en VS Code, Cursor o Windsurf: " + task.cwd} aria-label="Abrir en el editor" style={BTN.outline}><SquareArrowOutUpRight size={16} aria-hidden="true" /><span className="code-lbl">Abrir en el editor</span></button>
           {primary}
           <MenuButton label="Más acciones" title="Más: guardar de otras formas, la PR, posponer, archivar…" items={moreEntries} openStyle={{ background: C.track }}
             style={{ width: "36px", height: "36px", display: "grid", placeItems: "center", padding: 0, border: "1px solid var(--c-line-strong)", borderRadius: "var(--r-sm)", background: "var(--c-raised)", color: C.text, cursor: "pointer" }}>
@@ -517,13 +515,24 @@ function TaskScreen({ taskId, engines = [], github = null, panel, wide, onPanel,
             </div>
           ) : null}
         </div>
-        {running ? <span aria-hidden="true" style={{ position: "absolute", left: 0, right: 0, bottom: "-1px", height: "2px", overflow: "hidden" }}><span style={{ position: "absolute", top: 0, bottom: 0, width: "35%", background: `linear-gradient(90deg, transparent, ${bot?.color || C.bruno}, transparent)`, animation: "sweep 1.8s ease-in-out infinite" }} /></span> : null}
-      </header>
-
-      <div style={{ flex: 1, minHeight: 0, display: "flex" }}>
+        {running ? <span aria-hidden="true" style={{ position: "absolute", left: "24px", right: "24px", bottom: 0, height: "2px", overflow: "hidden" }}><span style={{ position: "absolute", top: 0, bottom: 0, width: "35%", background: `linear-gradient(90deg, transparent, ${bot?.color || C.bruno}, transparent)`, animation: "sweep 1.8s ease-in-out infinite" }} /></span> : null}
+      </div>
+      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "6px 12px", padding: "8px 12px 12px 18px" }}>
+        <nav aria-label="Miga" style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "var(--t-meta)", color: C.muted }}>
+          <a href="/codigo" style={{ color: C.muted }}>Código</a><span aria-hidden="true">›</span><span style={{ fontFamily: MONO }}>{project?.name || "proyecto"}</span>
+        </nav>
+        <TaskChips task={task} project={project} running={running} />
+      </div>
+    </header>
+  );
+  // Floating panels (styles/app-shell.css): the conversation, then the workspace. The chat panel
+  // lets its width handle reach into the gutter (it draws nothing at its own corners).
+  return (
+    <div ref={sectionRef} className="c-split" style={{ flex: 1 }}>
         {showChat ? (
-          <section aria-label={"Conversación con " + name} className={panel ? "code-chat" : undefined}
-            style={{ position: "relative", ...(panel ? { flex: `0 0 ${chat.width || 400}px`, width: (chat.width || 400) + "px" } : { flex: 1 }), minWidth: 0, display: "flex", flexDirection: "column", borderRight: panel ? "1px solid var(--c-line)" : 0 }}>
+          <section aria-label={"Conversación con " + name} className={"c-panel" + (panel ? " code-chat" : "")}
+            style={{ position: "relative", ...(panel ? { flex: `0 0 ${chat.width || 400}px`, width: (chat.width || 400) + "px" } : { flex: 1 }), minWidth: 0, display: "flex", flexDirection: "column", overflow: "visible", containerType: "inline-size", containerName: "codechat" }}>
+            {head}
             {panel ? chat.handle : null}
             <PeerComments taskId={task.id} />
             <div style={{ flex: 1, minHeight: 0, overflowY: "auto", overscrollBehavior: "contain", display: "flex", flexDirection: "column-reverse" }}>
@@ -570,27 +579,30 @@ function TaskScreen({ taskId, engines = [], github = null, panel, wide, onPanel,
         ) : null}
 
         {panel ? (
-          <section data-codepanel="" aria-label="Espacio de trabajo" style={{ flex: "999 1 480px", minWidth: 0, display: "flex", flexDirection: "column" }}>
-            <div role="tablist" aria-label="Espacio de trabajo" onKeyDown={(e) => {
+          <section data-codepanel="" aria-label="Espacio de trabajo" className="c-panel" style={{ flex: "999 1 480px", minWidth: 0, display: "flex", flexDirection: "column" }}>
+            {showChat ? null : head}
+            {/* The workspace's tabs: segmented pills, as the room's live panel (styles/app-shell.css › .sl-tabs). */}
+            <div style={{ flex: "none", display: "flex", alignItems: "center", gap: "8px", padding: "8px 8px 6px 10px" }}>
+            <div role="tablist" aria-label="Espacio de trabajo" className="sl-tabs" onKeyDown={(e) => {
               if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
               const ids = shownTabs.map(([id]) => id);
               const k = ids.indexOf(tab);
               const nextTab = ids[(k + (e.key === "ArrowRight" ? 1 : ids.length - 1)) % ids.length];
               e.preventDefault(); setTab(nextTab);
               requestAnimationFrame(() => e.currentTarget.querySelector(`[data-tab="${nextTab}"]`)?.focus());
-            }} style={{ flex: "none", display: "flex", alignItems: "center", gap: "2px", padding: "4px 12px 0", borderBottom: "1px solid var(--c-line)", overflowX: "auto", overflowY: "hidden", scrollbarWidth: "none" }}>
+            }} style={{ flex: "0 1 auto", minWidth: 0, overflowX: "auto", overflowY: "hidden", scrollbarWidth: "none" }}>
               {shownTabs.map(([id, text]) => {
                 const on = tab === id;
                 const dot = tabDot(id);
                 return (
-                  <button key={id} data-tab={id} type="button" role="tab" aria-selected={on} tabIndex={on ? 0 : -1} onClick={() => setTab(id)}
-                    style={{ flex: "none", display: "inline-flex", alignItems: "center", gap: "6px", whiteSpace: "nowrap", height: "40px", padding: "0 10px", border: 0, borderBottom: "2px solid " + (on ? C.ink : "transparent"), marginBottom: "-1px", background: "transparent", fontSize: "var(--t-meta)", fontWeight: on ? 600 : 500, color: on ? C.ink : C.text2, cursor: "pointer" }}>
+                  <button key={id} data-tab={id} type="button" role="tab" aria-selected={on} tabIndex={on ? 0 : -1} onClick={() => setTab(id)} className="sl-tab" style={{ flex: "none", padding: "0 11px" }}>
                     {tabLabel(id, text)}{dot ? <span aria-label="necesita atención" style={{ width: "6px", height: "6px", borderRadius: "var(--r-circle)", background: dot }} /> : null}
                   </button>
                 );
               })}
+            </div>
               <span style={{ flex: 1 }} />
-              <button type="button" onClick={() => onWide(!wide)} aria-pressed={wide} aria-label={wide ? "Volver a ver la conversación" : "Ampliar el espacio de trabajo"} title={(wide ? "Volver a ver la conversación" : "Ampliar (la conversación se oculta)") + " · Ctrl ⇧ J"} style={{ width: "32px", height: "32px", marginBottom: "4px", display: "grid", placeItems: "center", border: 0, borderRadius: "var(--r-sm)", background: wide ? C.track : "transparent", cursor: "pointer", color: C.muted }}>
+              <button type="button" onClick={() => onWide(!wide)} aria-pressed={wide} aria-label={wide ? "Volver a ver la conversación" : "Ampliar el espacio de trabajo"} title={(wide ? "Volver a ver la conversación" : "Ampliar (la conversación se oculta)") + " · Ctrl ⇧ J"} style={{ width: "36px", height: "36px", flex: "none", display: "grid", placeItems: "center", border: 0, borderRadius: "var(--r-pill)", background: wide ? C.track : "transparent", cursor: "pointer", color: C.muted }}>
                 {wide ? <Minimize2 size={16} aria-hidden="true" /> : <Maximize2 size={16} aria-hidden="true" />}
               </button>
             </div>
@@ -603,7 +615,6 @@ function TaskScreen({ taskId, engines = [], github = null, panel, wide, onPanel,
                         : <Changes task={task} turn={turn} onTurn={setTurn} onCount={setCount} points={points} findings={findings} onFinding={ctx.onFinding} onRestore={(n) => ctx.onRestore(n)} />}
           </section>
         ) : null}
-      </div>
     </div>
   );
 }
@@ -665,8 +676,8 @@ export default function CodigoV2({ params = {}, query = {} }) {
   useEffect(() => { if (query.proyecto) setSelected(query.proyecto); }, [query.proyecto]);
   useEffect(() => { setTurn(null); }, [taskId]);
   return (
-    <Shell active="codigo" background="var(--c-app)" scroll={false} extraCss={CODE_CSS}>
-      <div style={{ display: "flex", height: "100%", minWidth: 0 }}>
+    <Shell active="codigo" split extraCss={CODE_CSS}>
+      <div className={taskId && !params.handoff && !params.shared && !params.group ? undefined : "c-panel c-page"} style={{ display: "flex", height: "100%", minWidth: 0, overflow: "hidden" }}>
         {params.handoff ? <HandoffPage key={params.handoff} id={params.handoff} />
           : params.shared ? <SharedTask key={params.shared} id={params.shared} />
             : params.group ? <Compare group={params.group} projects={projects} />

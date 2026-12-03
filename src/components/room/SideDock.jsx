@@ -56,7 +56,7 @@ export default function SideDock({ dock, tabs, addable = [], widthKey = "room", 
     : { flex: "1 1 400px", minWidth: "0", ...resize.style };
 
   return (
-    <aside aria-label={label} className={dock.expanded ? "c-panel" : "c-panel r-overlay"} style={{ background: paper, [left ? "borderRight" : "borderLeft"]: "1px solid " + hair, display: "flex", flexDirection: "column", order: left ? -1 : 2, ...asideStyle }}>
+    <aside aria-label={label} className={dock.expanded ? "c-panel c-slide-in" : "c-panel c-slide-in r-overlay"} style={{ background: paper, [left ? "borderRight" : "borderLeft"]: "1px solid " + hair, display: "flex", flexDirection: "column", order: left ? -1 : 2, ...asideStyle }}>
       {dock.expanded ? null : resize.handle}
       <OverlayBack onClose={() => dock.setOpen(false)} />
       <div style={{ flex: "none", display: "flex", alignItems: "center", gap: "4px", minHeight: "52px", padding: "8px 8px 8px 10px", borderBottom: "1px solid " + (v3 ? "rgb(var(--c-ink-rgb) / .06)" : "var(--c-line)"), background: paper }}>

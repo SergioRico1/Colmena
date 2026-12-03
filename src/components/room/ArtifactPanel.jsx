@@ -223,5 +223,5 @@ export default function ArtifactPanel({ artifactId, live, bots = [], onClose, va
 /** On its own (an <aside>) or as a tab of the SideDock («bare»). */
 function Frame({ bare, label, style, children }) {
   if (bare) return <div aria-label={label} style={{ display: "flex", flexDirection: "column", minHeight: "100%", background: "var(--c-card)" }}>{children}</div>;
-  return <aside aria-label={label} className="c-panel" style={style}>{children}</aside>;
+  return <aside aria-label={label} className="c-slide-in" style={style}>{children}</aside>;
 }

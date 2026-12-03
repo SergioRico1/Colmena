@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import { Banknote, Brain, Calendar, Check, ChevronDown, CopyPlus, Folder, ImagePlus, Mail, MessageSquare, Pin, Sliders, Table, UserMinus, Lock as LockGlyph } from "../components/Icon.js";
 import Shell from "../components/v2/Shell.jsx";
+import PageHeader from "../components/PageHeader.jsx";
 import BotBrowser from "../components/v3/team/BotBrowser.jsx";
 import { portraitOf } from "../lib/bots.js";
 import PortraitPicker from "../components/team/PortraitPicker.jsx";
@@ -137,15 +138,16 @@ export default function EquipoBot({ params = {}, query = {} }) {
   if (!bot) {
     return (
       <Shell active="equipo" background="var(--c-app)">
-        <main style={{ maxWidth: "1080px", margin: "0 auto", padding: "44px clamp(20px, 4vw, 48px)", display: "flex", flexDirection: "column", gap: "16px" }}>
-          <nav aria-label="Miga" style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "var(--t-ui)", color: "var(--c-text-2)" }}><a href="/equipo" style={{ color: "var(--c-text-2)" }}>{"Equipo"}</a></nav>
+        <main>
+          <PageHeader title={ready ? "No encontramos a este bot" : "Ficha del bot"} sub={<a href="/equipo" style={{ color: "var(--c-text-2)" }}>{"Equipo"}</a>} />
+          <div style={{ maxWidth: "1080px", margin: "0 auto", padding: "28px clamp(20px, 4vw, 48px)", display: "flex", flexDirection: "column", gap: "16px" }}>
           {ready ? (
             <>
-              <h1 style={{ margin: "0", font: "700 var(--t-headline)/1.15 'Bricolage Grotesque', 'Geist', sans-serif", letterSpacing: "-0.015em" }}>{"No encontramos a este bot"}</h1>
               <p style={{ margin: "0", fontSize: "var(--t-read)", color: "var(--c-text-2)" }}>{"Puede que ya no esté en tu equipo."}{loadError ? ` (${loadError})` : ""}</p>
               <a href="/equipo" style={{ alignSelf: "flex-start", height: "36px", padding: "0 14px", display: "inline-flex", alignItems: "center", borderRadius: "var(--r-sm)", background: "var(--c-btn)", color: "var(--c-btn-text)", fontSize: "var(--t-ui)", fontWeight: "600" }}>{"Volver a Equipo"}</a>
             </>
           ) : <p style={{ margin: "0", fontSize: "var(--t-body)", color: "var(--c-text-3)" }}>{"Cargando la ficha…"}</p>}
+          </div>
         </main>
       </Shell>
     );
@@ -183,19 +185,28 @@ export default function EquipoBot({ params = {}, query = {} }) {
 
   return (
     <Shell active="equipo" background="var(--c-app)" extraCss={MD_CSS}>
-      <header style={{ display: "flex", flexDirection: "column", gap: "18px", padding: "24px clamp(20px, 4vw, 48px) 0", background: tint, borderBottom: line() }}>
-        <nav aria-label="Miga" style={{ maxWidth: "1080px", width: "100%", margin: "0 auto", display: "flex", alignItems: "center", gap: "8px", fontSize: "var(--t-meta)", color: "var(--c-text-2)" }}>
-          <a href="/equipo" style={{ color: "var(--c-text-2)" }}>{"Equipo"}</a>
-          <span aria-hidden="true">{"›"}</span>
-          <span style={{ color: "var(--c-text)", fontWeight: "500" }}>{bot.name}</span>
-        </nav>
+      <main>
+      {/* The pill at the top of the panel (components/PageHeader.jsx): the bot's name, the way back to Equipo, and what you do with it. */}
+      <PageHeader title={bot.name} sub={<><a href="/equipo" style={{ color: "var(--c-text-2)" }}>{"Equipo"}</a>{bot.role ? " · " + bot.role : ""}</>} actions={<>
+        {live.length ? <button type="button" disabled={busy} onClick={pause} className="u4-sec" style={{ ...B.secondary, ...B.lg }}>{"Pausar"}</button> : null}
+        <More round light label={`Más opciones de ${bot.name}`} items={[
+          { label: "Nombre y aspecto", icon: Sliders, run: () => setLookOpen(true) },
+          { label: portraitOf(bot) ? "Cambiar el retrato" : "Darle un retrato", icon: ImagePlus, run: () => setPortrait(true) },
+          { label: "Duplicar", icon: CopyPlus, run: duplicate, disabled: busy ? "Espera a que termine lo anterior" : false },
+          { label: "Qué cuenta de IA usa", icon: Brain, run: () => navigate("/ajustes/ia") },
+          bot.id !== "atlas" ? { label: "Retirar del equipo", icon: UserMinus, run: retire, danger: true } : null,
+        ]} />
+        <a href={`/chat/${encodeURIComponent(bot.id)}`} className="u4-pri" style={{ ...B.primary, ...B.lg }}>{"Hablar con " + bot.name}</a>
+      </>} />
+      {/* The profile: its portrait in its own colour, what it is doing, its facts and the sections. */}
+      <div style={{ display: "flex", flexDirection: "column", gap: "18px", margin: "8px 8px 0", padding: "20px clamp(12px, 3.4vw, 40px) 0", borderRadius: "var(--r-lg)", background: tint }}>
         <div style={{ maxWidth: "1080px", width: "100%", margin: "0 auto", display: "flex", flexWrap: "wrap", alignItems: "center", gap: "20px 24px" }}>
           <button type="button" onClick={() => setPortrait(true)} aria-label={portraitOf(bot) ? `Cambiar el retrato de ${bot.name}` : `Darle un retrato a ${bot.name}`} title={portraitOf(bot) ? "Cambiar el retrato" : "Darle un retrato"} style={{ position: "relative", flex: "none", padding: "0", border: "0", background: "transparent", cursor: "pointer" }}>
             <BotFace bot={bot} size={96} state={work ? "work" : null} decorative />
             {expert ? <span aria-hidden="true" style={{ position: "absolute", right: "-4px", bottom: "-4px", width: "28px", height: "28px", display: "grid", placeItems: "center", borderRadius: "var(--r-circle)", background: "var(--c-card)", boxShadow: "var(--c-shadow-lift)" }}><ImagePlus size={13} strokeWidth={2.4} /></span> : null}
           </button>
           <div style={{ flex: "1 1 300px", display: "flex", flexDirection: "column", gap: "6px", minWidth: "0" }}>
-            <h1 style={H1}>{bot.name}</h1>
+            <span aria-hidden="true" style={{ ...H1, display: "block" }}>{bot.name}</span>
             <span style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px", fontSize: "var(--t-ui)", color: "var(--c-text-2)" }}>
               {bot.role ? <span style={{ ...TAG, height: "22px", fontSize: "var(--t-caption)" }}>{bot.role}</span> : null}
               <span>{"Tu bot"}</span>
@@ -204,17 +215,6 @@ export default function EquipoBot({ params = {}, query = {} }) {
             {bot.waitingIn > 0 ? <a href="/" style={{ alignSelf: "flex-start", fontSize: "var(--t-ui)", fontWeight: "600", color: "var(--c-honey-text)" }}>{`Te espera en ${plural(bot.waitingIn, "sala", "salas")}`}</a> : null}
             {bot.limited || bot.engineLimit ? <LimitLine limited={bot.limited || bot.engineLimit} style={{ fontSize: "var(--t-ui)" }} /> : null}
           </div>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
-            {live.length ? <button type="button" disabled={busy} onClick={pause} className="u4-sec" style={{ ...B.secondary, ...B.lg }}>{"Pausar"}</button> : null}
-            <More round light label={`Más opciones de ${bot.name}`} items={[
-              { label: "Nombre y aspecto", icon: Sliders, run: () => setLookOpen(true) },
-              { label: portraitOf(bot) ? "Cambiar el retrato" : "Darle un retrato", icon: ImagePlus, run: () => setPortrait(true) },
-              { label: "Duplicar", icon: CopyPlus, run: duplicate, disabled: busy ? "Espera a que termine lo anterior" : false },
-              { label: "Qué cuenta de IA usa", icon: Brain, run: () => navigate("/ajustes/ia") },
-              bot.id !== "atlas" ? { label: "Retirar del equipo", icon: UserMinus, run: retire, danger: true } : null,
-            ]} />
-            <a href={`/chat/${encodeURIComponent(bot.id)}`} className="u4-pri" style={{ ...B.primary, ...B.lg }}>{"Hablar con " + bot.name}</a>
-          </div>
         </div>
         <Facts bot={bot} ai={ai} onLook={() => setLookOpen(true)} />
         <nav aria-label="Secciones de la ficha" style={{ maxWidth: "1080px", width: "100%", margin: "0 auto", display: "flex", flexWrap: "wrap", gap: "4px" }}>
@@ -222,8 +222,8 @@ export default function EquipoBot({ params = {}, query = {} }) {
             <a key={s} href={`#${s}`} onClick={go(s)} aria-current={tab === s ? "location" : undefined} style={{ height: "40px", padding: "0 12px", display: "inline-flex", alignItems: "center", marginBottom: "-1px", borderBottom: `2px solid ${tab === s ? "var(--c-text)" : "transparent"}`, color: tab === s ? "var(--c-text)" : "var(--c-text-2)", fontSize: "var(--t-ui)", fontWeight: tab === s ? "600" : "500" }}>{label}</a>
           ))}
         </nav>
-      </header>
-      <main style={{ maxWidth: "1080px", margin: "0 auto", padding: "32px clamp(20px, 4vw, 48px) 64px", display: "flex", flexDirection: "column", gap: "22px" }}>
+      </div>
+      <div style={{ maxWidth: "1080px", margin: "0 auto", padding: "32px clamp(20px, 4vw, 48px) 64px", display: "flex", flexDirection: "column", gap: "22px" }}>
         {error || (loadError && !summary) ? <p role="alert" style={{ margin: "0", padding: "12px 16px", borderRadius: "var(--r-lg)", background: "var(--c-error-soft)", color: "var(--c-error)", fontSize: "var(--t-ui)" }}>{error || loadError}</p> : null}
         <HowItWorks bot={bot} ai={ai} bots={bots} settings={settings} expert={expert} busy={busy} change={change} />
         <StandingOrdersCard bot={bot} />
@@ -236,6 +236,7 @@ export default function EquipoBot({ params = {}, query = {} }) {
         <Personality bot={bot} data={data} setData={setData} approvals={approvals} versions={versions} busy={busy} change={change} />
         <Usage bot={bot} usage={usage} missions={missions} settings={settings} expert={expert} learning={learning} busy={busy} change={change} />
         <History bot={bot} data={data} missions={missions} learnedBy={learnedBy} />
+      </div>
       </main>
       {lookOpen ? <BotLookDialog bot={bot} onSave={saveLook} onClose={() => setLookOpen(false)} /> : null}
       {portrait ? <PortraitPicker bot={bot} onClose={() => setPortrait(false)} onSaved={(p) => setData((d) => (d ? { ...d, portrait: p } : d))} /> : null}

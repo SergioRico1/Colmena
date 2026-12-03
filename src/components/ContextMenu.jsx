@@ -87,7 +87,7 @@ function RenameDialog({ current, onSave, onClose }) {
   };
   return (
     <div onMouseDown={(e) => { if (e.target === e.currentTarget && !busy) onClose(); }} style={{ position: "fixed", inset: 0, zIndex: 2147482000, background: "rgb(from var(--c-text) 0 0 0 / .55)", display: "flex", justifyContent: "center", alignItems: "flex-start", padding: "96px 16px 16px" }}>
-      <form ref={box} onSubmit={save} role="dialog" aria-modal="true" aria-labelledby="renombrar-t" style={{ width: "min(440px, 100%)", background: "var(--c-card)", color: "var(--c-text)", border: "2px solid var(--c-text)", borderRadius: "var(--r-xl)", boxShadow: "var(--c-shadow-pop)", display: "flex", flexDirection: "column" }}>
+      <form className="c-dialog" ref={box} onSubmit={save} role="dialog" aria-modal="true" aria-labelledby="renombrar-t" style={{ width: "min(440px, 100%)", background: "var(--c-card)", color: "var(--c-text)", border: "2px solid var(--c-text)", borderRadius: "var(--r-xl)", boxShadow: "var(--c-shadow-pop)", display: "flex", flexDirection: "column" }}>
         <div style={{ padding: "20px 22px 16px", display: "flex", flexDirection: "column", gap: "10px" }}>
           <h2 id="renombrar-t" style={{ margin: "0", font: "700 var(--t-heading)/1.15 'Bricolage Grotesque', sans-serif" }}>Renombrar sala</h2>
           <label style={{ display: "flex", alignItems: "center", gap: "6px", height: "46px", padding: "0 14px", border: "1.5px solid var(--c-text)", borderRadius: "var(--r-md)", fontSize: "var(--t-read)" }}>
